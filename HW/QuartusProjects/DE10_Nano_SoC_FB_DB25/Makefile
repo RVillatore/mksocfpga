@@ -9,6 +9,12 @@
 
 SHELL := /bin/bash
 
+# Branch quartus-25.1: this is the Quartus 15.1 flow and does not build with Quartus Prime 25.1std
+# (it creates no layout.qip and calls the Python 2 genfwid.py). Use ./build.sh <layout>.
+ifneq ($(filter all sof rbf create_rbf qsys_compile quartus_compile,$(MAKECMDGOALS)),)
+$(error Not supported on branch quartus-25.1: use ./build.sh <layout>)
+endif
+
 .SUFFIXES: # Delete the default suffixes
 
 ################################################
