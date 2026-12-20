@@ -1,112 +1,156 @@
 #!/bin/bash
 
-# This script builds various PIN configurations targeting this board
+# Build hostmot2 PIN layouts for this board with Quartus Prime Lite 25.1std.
+#
 # Usage:
-#     ./build.sh [config [config]]
+#     ./build.sh [layout [layout ...]]
 #
-# If you want to build a particular configuration, specify it on the
-# command line, otherwise the default is to build all configurations
+# A layout is the name of a PIN file in ${CONFIG_DIR}, without PIN_ and .vhd:
+# HW/hm2/config/DE0_Nano_SoC_DB25/PIN_4s6p1q_GPIO_GPIO_GPIO.vhd -> 4s6p1q_GPIO_GPIO_GPIO.
+# Without arguments every PIN file of the card is built. To make a custom layout, add a
+# PIN_<name>.vhd file to that directory (see README.md) and run ./build.sh <name>.
 #
-# This is a batch file because each configuration needs to be built
-# sequentially for two reasons:
+# Quartus: the tools are taken from $QUARTUS_ROOTDIR/bin and $QUARTUS_ROOTDIR/sopc_builder/bin
+# if QUARTUS_ROOTDIR is set, else from PATH. Python 3 is taken from python3, else from the
+# quartus_py shipped with Quartus.
 #
-#   1} The hostmot_cfg.vhd file needs to be customized for each config
+# Environment (optional):
+#     FWID_BUILD_SHA  commit recorded in the firmware ID (default: git rev-parse --short HEAD)
+#     BUILD_URL       build id recorded in the firmware ID (default: "local build <UTC time>")
 #
-#   2} You cannot run multiple Quartus builds in the same directory
-#      simultaniously or BadThings happen
+# Output per layout, in output_files/:
+#     <board>.<layout>.rbf          compressed raw binary (FPP x16/x32 compressed, U-Boot "fpga load")
+#     <board>.<layout>.rbf.sha256
+#     <board>.<layout>.sof
+#     <board>.<layout>.idrom.txt    IDROM listing (header, modules, pins) from the compiled design
+#     <board>.<layout>.idrom.hex    the 256 IDROM words, word 0 = hostmot2 offset 0x400
+#     <board>.<layout>.{fit,sta}.summary, .timing.txt
 #
-# Should the build process ever migrate to running each Quartus build
-# in it's own Docker container, each of those containers could have
-# their own local build directory and run simultaniously.
+# Builds run one after another in this directory (Quartus cannot run two builds in the same
+# project directory). A layout that does not fit the device, or fails to compile, stops the
+# script with an error and leaves no rbf for it.
 
-# Some specifics for this build, adjust as necessary
+set -euo pipefail
 
 BOARDNAME=DE10_Nano_SoC_FB_DB25
+QSYS=soc_system_core
 OUTPUTDIR=output_files
-
-# You probably don't have to change anything below unless you alter
-# the directory structure and naming convention
-
-# Exit if any commands fail
-set -e
-
-# Path to the configuration files
-#CONFIG_DIR="../../hm2/config/${BOARDNAME}"
 CONFIG_DIR="../../hm2/config/DE0_Nano_SoC_DB25"
+FWID_CONFIG=DE10_Nano_SoC_FB_DB25
 
+cd "$(dirname "$(readlink -f "$0")")"
 
-# Routine to build a specific configuration
-build_config() {
-    echo "Building configuration $1"
+die() { echo "build.sh: $*" >&2; exit 1; }
 
-    # Create customized hostmot2_cfg.vhd file
-    # Use sed because the C pre-processor only allows identifiers to be #define'd
-    # which means in rare instances it could match actual VHDL code.  Here we use
-    # the % character to support a batch-style variable scheme
-    sed "s/%CONFIG%/${1}/g" <hostmot2_cfg.vhd.in > hostmot2_cfg.vhd
-
-    # Actually build the FPGA bit file
-    make rbf
-
-    # Rename the resulting bit file to <board>.<config>.rbf
-    mv "${OUTPUTDIR}/${BOARDNAME}.rbf" "${OUTPUTDIR}/${BOARDNAME}.${1}.rbf"
-
-    # Move the *.sof file as well
-    mv "${OUTPUTDIR}/${BOARDNAME}.sof" "${OUTPUTDIR}/${BOARDNAME}.${1}.sof"
-}
-
-
-# If we were passed specific configurations to build, just build those
-if [ -n "$1" ] ; then
-    CONFIG_NAMES="$*"
-
-# No configuration(s) specified, so let's find and build them all...
-else
-    # List of all configuration vhd files for this board
-    CONFIG_VHD="${CONFIG_DIR}/PIN_*.vhd"
-
-    # Strip off the directory portion, leaving just the filename
-    CONFIG_FILES=""
-    for CONFIG in ${CONFIG_VHD} ; do
-        CONFIG_FILES="${CONFIG_FILES} $(basename ${CONFIG})"
-    done
-
-    # Remove PIN_ and .vhd, leaving just the configuration name
-    CONFIG_NAMES=""
-    for CONFIG in ${CONFIG_FILES} ; do
-        CONFIG=${CONFIG%.vhd}
-        CONFIG=${CONFIG#PIN_}
-        CONFIG_NAMES="${CONFIG_NAMES} ${CONFIG}"
-    done
+# ---- tools
+if [ -n "${QUARTUS_ROOTDIR:-}" ]; then
+    PATH="$QUARTUS_ROOTDIR/bin:$QUARTUS_ROOTDIR/sopc_builder/bin:$PATH"
 fi
+command -v quartus_sh >/dev/null || die "quartus_sh not found (set QUARTUS_ROOTDIR or PATH)"
+qbin=$(dirname "$(readlink -f "$(command -v quartus_sh)")")
+QSYS_GENERATE=$(command -v qsys-generate || true)
+[ -n "$QSYS_GENERATE" ] || QSYS_GENERATE="$qbin/../sopc_builder/bin/qsys-generate"
+[ -x "$QSYS_GENERATE" ] || die "qsys-generate not found"
+if command -v python3 >/dev/null; then PY=(python3)
+elif command -v quartus_py >/dev/null; then PY=(quartus_py)
+else die "neither python3 nor quartus_py found"; fi
+quartus_sh --version | grep -q 'Version 25\.1' \
+    || echo "build.sh: warning: this project was migrated with Quartus Prime 25.1std" >&2
 
-# Now we have a space separated list of configs, time to start building
-
-# Cleanup all stamp files to trigger a full rebuild
-# Including processing the qsys files into synthesizable code
-make clean
-
-# Generate the MIF file containing the FirmwareID protobuf message
-# This only needs to be done once per board
-#python ../../firmware-tag/genfwid.py ${BOARDNAME} > firmware_id.mif
-python ../../firmware-tag/genfwid.py DE10_Nano_SoC_FB_DB25 > firmware_id.mif
-
-# Build each configuration, one at a time
-for CONFIG in ${CONFIG_NAMES} ; do
-    # Cleanup Quartus stamp file to trigger a build of the bitfile
-    # Leave the other stamp files (for qsys and pin assignments) since
-    # those only need to be built once per board, not for each PIN config
-    rm stamp/quartus.stamp || true
-
-    # Build the current configuration
-    FILE="${CONFIG_DIR}/PIN_${CONFIG}.vhd"
-    if [ -r "${FILE}" ] ; then
-        build_config ${CONFIG}
-    else
-        echo "Unknown configuration ${CONFIG}!"
-        echo "Try one of:"
-        ls -1 ${CONFIG_DIR}/PIN_*.vhd | sed 's/^.*PIN_//;s/\.vhd//'
+# ---- layouts
+all_layouts() {
+    local f
+    for f in "$CONFIG_DIR"/PIN_*.vhd; do f=${f##*/PIN_}; echo "${f%.vhd}"; done
+}
+if [ $# -gt 0 ]; then LAYOUTS=("$@"); else mapfile -t LAYOUTS < <(all_layouts); fi
+for L in "${LAYOUTS[@]}"; do
+    if [ ! -r "$CONFIG_DIR/PIN_$L.vhd" ]; then
+        echo "Unknown layout $L. Try one of:" >&2
+        all_layouts >&2
         exit 1
     fi
+    case $L in *[!A-Za-z0-9_]*) die "layout name '$L' must be a VHDL identifier" ;; esac
 done
 
+# ---- once per board: clean, firmware ID, Platform Designer system
+rm -rf db incremental_db "$QSYS" hps_isw_handoff .qsys_edit stamp
+mkdir -p "$OUTPUTDIR"
+# Quartus' own per-run reports; the per-layout copies <board>.<layout>.* are kept.
+clean_reports() {
+    local s
+    for s in map fit sta asm flow; do
+        rm -f "$OUTPUTDIR/$BOARDNAME.$s.rpt" "$OUTPUTDIR/$BOARDNAME.$s.summary"
+    done
+    rm -f "$OUTPUTDIR/$BOARDNAME.sof" "$OUTPUTDIR/$BOARDNAME.rbf"
+}
+clean_reports
+
+sha=${FWID_BUILD_SHA:-}
+if [ -z "$sha" ] && command -v git >/dev/null && git rev-parse --git-dir >/dev/null 2>&1; then
+    sha=$(git rev-parse --short HEAD)
+    # Modified, staged or untracked (not ignored) files under the build's sources.
+    [ -z "$(git status --porcelain --untracked-files=all -- \
+            . ../Common ../../hm2 ../../firmware-tag ../../cv-ip ../../cv-megawizard)" ] \
+        || sha="$sha-dirty"
+fi
+build_id=${BUILD_URL:-"local build $(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+echo "Firmware ID: build_sha=${sha:-unknown} comment=$build_id"
+"${PY[@]}" ../../firmware-tag/genfwid3.py --sha "${sha:-unknown}" --build-id "$build_id" \
+    "$FWID_CONFIG" > firmware_id.mif
+
+"$QSYS_GENERATE" "$QSYS.qsys" --synthesis=VERILOG --search-path='../../cv-ip/**/*,$'
+
+# ---- per layout
+pins_applied=0
+for L in "${LAYOUTS[@]}"; do
+    echo "=== Building layout $L"
+    sed "s/%CONFIG%/${L}/g" <hostmot2_cfg.vhd.in >hostmot2_cfg.vhd
+    # The card's qip lists the stock PIN files; a custom one is added through layout.qip.
+    pinfile="$CONFIG_DIR/PIN_$L.vhd"
+    if grep -q "PIN_$L\.vhd" "$CONFIG_DIR"/hm2_*.qip; then
+        echo "# layout $L: PIN file already listed in the card's qip" >layout.qip
+    else
+        echo "set_global_assignment -name VHDL_FILE $pinfile" >layout.qip
+    fi
+    out="$OUTPUTDIR/$BOARDNAME.$L"
+    rm -f "$out".*
+    clean_reports
+    # The IDROM init file name carries a per-layout hash: remove the previous layout's.
+    rm -f db/"$BOARDNAME".ram0_IDROM_*.hdl.mif
+
+    if [ $pins_applied = 0 ]; then
+        # HPS SDRAM I/O assignments, as the original Makefile did: they need a mapped netlist.
+        quartus_map "$BOARDNAME"
+        for tcl in "$QSYS"/synthesis/submodules/*_pin_assignments.tcl; do
+            quartus_sta -t "$tcl" "$BOARDNAME"
+        done
+        pins_applied=1
+    fi
+
+    if ! quartus_sh --flow compile "$BOARDNAME"; then
+        if grep -qsiE "can't fit|cannot fit|does not fit|can't place|too many" "$OUTPUTDIR/$BOARDNAME.fit.rpt"; then
+            die "layout $L does not fit the device (see $OUTPUTDIR/$BOARDNAME.fit.rpt)"
+        fi
+        die "layout $L: compile failed (see $OUTPUTDIR/*.rpt)"
+    fi
+
+    quartus_cpf -c -o bitstream_compression=on "$OUTPUTDIR/$BOARDNAME.sof" "$out.rbf"
+    mv "$OUTPUTDIR/$BOARDNAME.sof" "$out.sof"
+    rm -f "$OUTPUTDIR/$BOARDNAME.rbf"    # the assembler's own rbf (GENERATE_RBF_FILE); ours is $out.rbf
+    (cd "$OUTPUTDIR" && sha256sum "$BOARDNAME.$L.rbf" > "$BOARDNAME.$L.rbf.sha256")
+    for s in fit sta map; do cp "$OUTPUTDIR/$BOARDNAME.$s.summary" "$out.$s.summary"; done
+    # Worst slack per clock and corner, from the Timing Analyzer report.
+    sed -n '/; Multicorner Timing Analysis Summary/,/^$/p' "$OUTPUTDIR/$BOARDNAME.sta.rpt" > "$out.timing.txt" || true
+
+    mifs=()
+    for f in db/"$BOARDNAME".ram0_IDROM_*.hdl.mif; do [ -e "$f" ] && mifs+=("$f"); done
+    [ ${#mifs[@]} -eq 1 ] \
+        || die "layout $L: expected one IDROM init file db/$BOARDNAME.ram0_IDROM_*.hdl.mif, found ${#mifs[@]}"
+    mif=${mifs[0]}
+    "${PY[@]}" ../Common/idrom_list.py --hex "$out.idrom.hex" "$mif" > "$out.idrom.txt"
+
+    if grep -qE '^Slack +: +-' "$out.sta.summary"; then
+        echo "build.sh: warning: layout $L: timing requirements not met, see $out.sta.summary" >&2
+    fi
+    echo "=== Layout $L done: $out.rbf"
+done

@@ -703,6 +703,7 @@ set_global_assignment -name QIP_FILE ../../hm2/hm2_socfpga.qip
 set_global_assignment -name QIP_FILE ../../hm2/config/DE0_Nano_SoC_DB25/hm2_DE0_Nano_SoC_DB25.qip
 
 # Configured HostMot2 instance
+set_global_assignment -name QIP_FILE layout.qip
 set_global_assignment -name VHDL_FILE hostmot2_cfg.vhd
 #============================================================
 
