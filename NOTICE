@@ -1,0 +1,212 @@
+NOTICE
+======
+
+This is a fork of Machinekit's mksocfpga (https://github.com/machinekit/mksocfpga,
+branch quartus-25.1 is the base of this work). It builds the FPGA bitfile for
+the Terasic DE10-Nano that LinuxCNC's hm2_soc_ol driver talks to.
+
+This file records what is in the repository and under which terms, as far as
+the files themselves say. It is not legal advice. LICENSE explains the scheme.
+Where a file has a header, the header decides.
+
+1. Our own files
+----------------
+
+Files added by this fork that carry no other header are under GPL-2.0-or-later
+(LICENSE, rule 1; text in LICENSES/GPL-2.0.txt).
+
+2. Mesa Electronics HostMot2 VHDL
+---------------------------------
+
+Where: HW/hm2-mesa/upstream/ (current Mesa sources, imported by
+HW/hm2-mesa/import-mesa.py) and, for the DE0-Nano, Cramps and Zynq projects,
+the older copy in HW/hm2/ (see 6).
+
+Source of HW/hm2-mesa/upstream/: https://freeby.mesanet.com/software/parallel/hostmot2.zip,
+Last-Modified Wed, 28 Oct 2026 22:59:49 GMT, ETag "61131f-65eee852a4b35",
+SHA-256 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
+(trust on first use; Mesa publishes no checksum or version number). The
+per-file hashes are in HW/hm2-mesa/MESA-SOURCE.
+
+Copyright (C) 2007, 2009, 2010 Peter C. Wallace, Mesa Electronics
+(http://www.mesanet.com), as stated in the headers. The headers grant a
+"disjunctive dual license": you choose one of
+
+  * the GNU General Public License, version 2.0 or (at your option) any later
+    version (LICENSES/GPL-2.0.txt), or
+  * the 3-clause BSD License, reproduced here from the file headers:
+
+      Redistribution and use in source and binary forms, with or without
+      modification, are permitted provided that the following conditions
+      are met:
+
+          * Redistributions of source code must retain the above copyright
+            notice, this list of conditions and the following disclaimer.
+
+          * Redistributions in binary form must reproduce the above
+            copyright notice, this list of conditions and the following
+            disclaimer in the documentation and/or other materials
+            provided with the distribution.
+
+          * Neither the name of Mesa Electronics nor the names of its
+            contributors may be used to endorse or promote products
+            derived from this software without specific prior written
+            permission.
+
+      THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+      "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+      LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+      FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+      COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+      INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+      BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+      LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+      CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+      LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+      ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+      POSSIBILITY OF SUCH DAMAGE.
+
+Binary bitfiles built from these sources: if you rely on the BSD option, the
+copyright notice and disclaimer above must go with the documentation of the
+bitfile. If you rely on the GPL option, the corresponding source is this
+repository at the commit recorded in the bitfile's firmware ID.
+
+Other files with the same Mesa header that are not under HW/hm2*: the card
+and PIN files in HW/hm2-mesa/config/DE10_Nano_SoC_FB_DB25/ (the card file
+carries Charles Steinkuehler's copyright, 2016, with the same dual licence),
+HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/hostmot2_cfg.vhd.in and
+hostmot2_cfg_mesa.vhd.in, HW/QuartusProjects/Common/firmware_id.vhd (C.
+Steinkuehler, 2016, same dual licence), HW/cv-ip/axi_reg/*.vhd (C.
+Steinkuehler, 2015, same dual licence), and the Zynq/Vivado files listed by
+"grep -rl 'Mesa Electronics' HW".
+
+2.1 Files without a licence header (assumed Mesa dual licence)
+--------------------------------------------------------------
+
+Decision O2 (2026-12-23): these files carry no header in Mesa's zip. Mesa
+states no licence for them. We assume they fall under the same dual licence as
+the rest of Mesa's set, because they are part of the same distribution and
+Mesa's page says only that "This firmware is open source". This is an
+assumption, not a statement by Mesa. They are ROM images and small helpers:
+
+Imported into HW/hm2-mesa/upstream/ and used by the build (6):
+  drqlogic.vhd         resrom.vhd        sslbpbrom.vhd
+  sslbpbromslow.vhd    sslbpram.vhd      twidrom.vhd
+(Five of them have a "Created from ....bin" comment and no licence text;
+drqlogic.vhd has nothing. G4b-3 review1 counted 5 imported files;
+sslbpbrom.vhd, in HW/hm2-mesa/manifest.txt and hm2_mesa.qip, is the sixth.)
+
+In Mesa's zip but not imported (not used by this build):
+  resroms.vhd  serialhm2.vhd  sslbprom.vhd  sslbprom42.vhd  sslbprom43.vhd
+  sslbprom45.vhd  sslbprom46.vhd  sslbpbrom49.vhd  sslbpbrom50.vhd
+  (plus the Ethernet, usbrom and ssremote_* files, which are not in the
+  manifest either)
+The list is from a header scan of the zip's top-level .vhd files (first 80
+lines, no "disjunctive" text). Mesa's earlier set, as shipped in HW/hm2/, has
+the same kind of files without header: b32qcondmac.vhd, drqlogic.vhd,
+idrom_tools.vhd, resroms.vhd, resrom.vhd, serialhm2.vhd, sslbpram.vhd,
+sslbprom.vhd, twidrom.vhd; and wrappers/Make*.vhd (written in the Machinekit
+project, not by Mesa; no header either, licence not stated).
+
+2.2 Mesa files modified here (change notice, GPL-2.0 section 2a)
+----------------------------------------------------------------
+
+import-mesa.py applies the patches in HW/hm2-mesa/patches/ to the imported
+files. The patch files give the date, the reason and the exact changes. The
+files below differ from Mesa's originals (SHA-256 before and after are in
+HW/hm2-mesa/MESA-SOURCE):
+
+  upstream/IDROMConst.vhd  P1: appends the Machinekit firmware-ID, NANOADC and
+                           CAPSENSE constants. The patched file has an
+                           in-file comment saying so.
+  upstream/hmtimers.vhd    P2: DPLL prescaler reloads at count 0 or 1.
+  upstream/hostmot2.vhd    P3: report processes turned into concurrent
+                           assertions so Quartus accepts them (8 hunks).
+
+Only the patch files carry the change notice for hostmot2.vhd and
+hmtimers.vhd. A one-line comment inserted by the import script after the
+header would make the notice visible in the file itself; that is proposed, not
+done (the script is not changed by this notice).
+
+Machinekit/this fork's additions to the Mesa wrapper
+HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/hostmot2_cfg_mesa.vhd.in: the
+firmware ID block and its read decode (modelled on the logic the legacy
+hostmot2.vhd had). It sits in a file under Peter Wallace's 2007 header. The
+file now has a modification notice; we offer our additions under the same dual
+licence so that the whole file has one set of terms.
+
+3. Altera / Intel files
+-----------------------
+
+These carry the Altera Program License Subscription Agreement text (or an
+equivalent notice), (C) Altera Corporation, 1991-2016. Their use is restricted
+by those agreements, for example to programming Altera/Intel devices. They are
+not GPL or BSD:
+
+  HW/cv-ip/ADC_LTC2308_FIFO/adc_data_fifo.v
+  HW/cv-ip/altsource_probe/hps_reset.v, hps_reset_bb.v
+  HW/cv-ip/debounce/debounce.v, HW/cv-ip/intr_capturer/intr_capturer.v
+    (these two: "Legal Notice: (C)2013 Altera Corporation")
+  HW/cv-megawizard/lpm-ip/lpm_mux16.vhd, .cmp; lpm_shiftreg16.vhd, .cmp
+  and the project/timing files listed by
+  "grep -rl 'Altera Program License' HW" (.qpf, .sdc).
+
+Not checked file by file: other generated Quartus and Platform Designer files
+(.qsys, .qsf, generated IP, the HPS IP of soc_system_core.qsys). The Intel
+tools and IP they use are under the licences of the Quartus installation that
+built them (Intel EULA); this repository does not contain the Intel IP source.
+HW/cv-ip/edge_detect/altera_edge_detector.v has no header.
+
+4. Terasic files
+----------------
+
+HW/QuartusProjects/Common/I2C_Controller.v (C 2005),
+HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/DE10_Nano_SoC_FB_DB25.vhd (C 2014),
+and the same-origin top levels of the DE0-Nano, DE10-Nano Cramps and DE1-SoC
+projects carry Terasic's permission text: use and modification are allowed for
+synthesis for Terasic and Altera development boards; "other use ... including
+the selling, duplication, or modification of any portion is strictly
+prohibited". These terms are not GPL-compatible as written. Keep that in mind
+before publishing bitfiles or redistributing these files. This was not
+settled by decision O1/O2 and is listed as an open question in the report of
+task G4b-7.
+
+5. Others
+---------
+
+  HW/machinetalk-protobuf/                MIT licence, (C) 2014 Michael Haberler
+                                          (HW/machinetalk-protobuf/LICENSE)
+  SW/MK/kernel-drivers/hm2reg_uio-module/ GPL version 2 only ("under the terms
+                                          of the GNU General Public License
+                                          version 2"), based on the Linux
+                                          uio_pdrv_genirq driver. Not "or
+                                          later".
+  HW/cv-megawizard/SRL16E.vhd,
+  HW/cv-ip/hm2reg_io/hm2reg_io.v          no header; written for
+                                          Machinekit's mksocfpga; licence not
+                                          stated in the file
+  HW/zynq-ip, HW/VivadoProjects           Zynq/Vivado projects inherited from
+                                          mksocfpga; headers per file, many
+                                          carry the Mesa dual licence;
+                                          Xilinx tool-generated files follow
+                                          the Xilinx licence
+
+6. The legacy HW/hm2 tree
+-------------------------
+
+HW/hm2/ is the HostMot2 copy that mksocfpga carried before this fork. It is
+kept unchanged for the DE0-Nano, Cramps and Zynq projects.
+
+  * 2016-01-31 (commit d8049ce): first import of the Mesa HostMot2 VHDL by
+    Michael Brown.
+  * 2016-03-10 (commits 59cc1fe "updated mesa sources", 5a61adf): refresh
+    from the maintainers' work branch.
+  * After that only Machinekit edits (IRQ edge, firmware ID, ioddr, DPLL
+    prescaler).
+  * The headers say only 2007, 2009 and 2010, Peter C. Wallace. There is no
+    version string or build date in the files.
+
+Which Mesa release it came from is not known beyond that. Its files keep the
+Mesa headers (dual licence); headerless files are listed in 2.1.
+Machinekit-written files in it (for example wrappers/Make*.vhd, idrom_tools.vhd)
+have no licence header.

@@ -76,3 +76,23 @@ Zynq: `apt install socfpga-bit`
 
 ~Vivado: build [![Vivado Build Status](https://jenkins.machinekit.io/buildStatus/icon?job=mksocfpga-vivado)](https://jenkins.machinekit.io/job/mksocfpga-vivado)~
 ~packaging: [![Build Status](https://jenkins.machinekit.io/buildStatus/icon?job=mksocfpga-packaging-vivado)](https://jenkins.machinekit.io/job/mksocfpga-packaging-vivado)~
+
+## Licence
+
+This repository mixes files from several origins and has no single licence.
+Read `LICENSE` (the scheme), `NOTICE` (details, changes to Mesa files, files
+without a header) and the header of the file you use.
+
+- Files added by this fork without another header: GPL-2.0-or-later
+  (`LICENSES/GPL-2.0.txt`).
+- Mesa Electronics HostMot2 VHDL (`HW/hm2-mesa/upstream/`, legacy `HW/hm2/`):
+  Mesa's dual licence, GPL-2.0-or-later or 3-clause BSD, your choice. Mesa files
+  that have no header are assumed to be under the same dual licence; `NOTICE`
+  lists them.
+- Altera/Intel and Terasic files keep their own terms, which are more
+  restrictive. `NOTICE` lists them.
+
+`HW/hm2/` is the HostMot2 copy mksocfpga carried before this fork (first import
+2016-01-31, refreshed 2016-03-10, then Machinekit edits). The DE10-Nano build
+can also use the current Mesa sources in `HW/hm2-mesa/` (`HM2_TREE=mesa`,
+see `HW/hm2-mesa/README.md`). Where each came from is in `NOTICE`, section 6.
