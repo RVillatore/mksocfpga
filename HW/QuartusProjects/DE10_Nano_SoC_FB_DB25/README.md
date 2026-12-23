@@ -62,6 +62,22 @@ HPS IP). Not constrained: hostmot2 clklow (`FPGA_CLK2_50`), the Avalon bus clock
 create_clock for it matches nothing) and all crossings between these clocks. "Timing met" in
 the Quartus summary therefore says nothing about those paths.
 
+### HostMot2 tree: HM2_TREE=legacy or mesa
+
+`build.sh` builds from one of two HostMot2 source trees, chosen by the environment variable
+`HM2_TREE` (default `legacy`):
+
+| | `legacy` (default) | `mesa` |
+|---|---|---|
+| sources | `../../hm2` (Mesa snapshot of 2016 with Machinekit changes) | `../../hm2-mesa/upstream` (current Mesa, imported by `../../hm2-mesa/import-mesa.py`) |
+| card + PIN files | `../../hm2/config/DE0_Nano_SoC_DB25/` | `../../hm2-mesa/config/DE10_Nano_SoC_FB_DB25/` (4s6p1q, 4s6p1q_DPLL) |
+| wrapper template | `hostmot2_cfg.vhd.in` | `hostmot2_cfg_mesa.vhd.in` (firmware ID decoded in the wrapper) |
+| IDROM | identical to socfpga-rbf 3.203 for 4s6p1q | new register map (e.g. PWM at 0x4100), QCount v3, ClockHigh 133.33 MHz |
+
+    HM2_TREE=mesa ./build.sh 4s6p1q_GPIO_GPIO_GPIO
+
+`build.sh` writes `hm2_tree.qip` (included by the qsf) with the selected tree's qip files.
+
 ### Custom layout
 
 1. Copy a PIN file in `../../hm2/config/DE0_Nano_SoC_DB25/`, e.g. `PIN_G540_G540_GPIO_GPIO.vhd`,

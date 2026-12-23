@@ -1,0 +1,5 @@
+# DE10_Nano_SoC_FB_DB25 card and PIN files for the HW/hm2-mesa tree (build.sh HM2_TREE=mesa).
+# A PIN file not listed here is added by build.sh through the project's layout.qip.
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) DE10_Nano_SoC_FB_DB25_card.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) PIN_4s6p1q_GPIO_GPIO_GPIO.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) PIN_4s6p1q_DPLL_GPIO_GPIO_GPIO.vhd]
