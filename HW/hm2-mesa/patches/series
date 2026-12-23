@@ -1,6 +1,8 @@
 # Patches applied by import-mesa.py to the files of upstream/, in this order.
 # Paths in the patches are flat upstream names (a/<file>, b/<file>).
 # Fallback rule (DECISIONS 2026-12-23, O3): more than about 5 hunks in total -> one-off import.
+# Exception (user decision 2026-12-23, G4b-3): P3 converts every report process of the set
+# (8 hunks); the script approach stands.
 P1-idromconst-machinekit-constants.patch
 P2-hmtimers-prescale-zero-reload.patch
-P3-hostmot2-pwm-report-assert.patch
+P3-hostmot2-report-processes.patch

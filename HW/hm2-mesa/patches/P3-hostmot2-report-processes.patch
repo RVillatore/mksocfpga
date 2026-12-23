@@ -1,0 +1,119 @@
+P3: hostmot2 report processes as concurrent assertions (Quartus).
+
+Mesa's hostmot2.vhd reports some generate choices from a process with neither a sensitivity
+list nor a wait statement. Xilinx XST accepts it; Quartus Prime 25.1 refuses it when the
+generate branch is elaborated: Error (10442) "Process Statement must contain either a
+sensitivity list or a Wait Statement" (task G4b-3, first build, hostmot2.vhd:1723,
+logs/runs/G4b-3/build-mesa-1.log). Each such process becomes a concurrent assertion with the
+same message and severity note, which Quartus prints at elaboration (Info 10544); no logic
+changes. All of them are converted, also those our layouts do not elaborate (orchestrator /
+user decision 2026-12-23), found by a scan of all imported files for processes with no
+sensitivity list and no wait (only hostmot2.vhd has any):
+  - standardpwmreport (line 1723)
+  - ditheredpwmreport (line 1745)
+  - bissreporths (line 2682)
+  - bissreportls (line 2709)
+  - pktuartrv2report (line 3113)
+  - pktuartrv3report (line 3136)
+  - pktuartxv2report (line 3219)
+  - pktuarttv3report (line 3244)
+Messages are kept verbatim, including Mesa's "BISS HS Clock" text in bissreportls.
+
+--- a/hostmot2.vhd
++++ b/hostmot2.vhd
+@@ -1720,10 +1720,7 @@
+ 	
+ 	makepwmgens : for i in 0 to PWMGens-1 generate
+ 		makestandardpwms: if PWMVersion = 0 generate
+-			standardpwmreport: process
+-			begin
+-				report("Generating standard PWM, Chan: "& integer'image(i));
+-			end process;
++			assert false report "Generating standard PWM, Chan: "& integer'image(i) severity note;
+ 			pwmgenx: entity work.pwmpdmgenh
+ 			generic map ( 
+ 				buswidth => BusWidth,
+@@ -1742,10 +1739,7 @@
+ 				);	
+ 			end generate;
+ 		makeditheredpwms: if PWMVersion > 0 generate			-- versions > 0 have dither capability
+-			ditheredpwmreport: process
+-			begin
+-				report("Generating dithered PWM, Chan: "& integer'image(i));
+-			end process;
++			assert false report "Generating dithered PWM, Chan: "& integer'image(i) severity note;
+ 			pwmgenx: entity work.dpwmpdmgenh
+ 			generic map ( 
+ 				buswidth => BusWidth,
+@@ -2679,10 +2673,7 @@
+ 	begin
+ 		makebisss: for i in 0 to BISSs -1 generate
+ 			makehsbiss: if (ClockHigh <= 100000000) generate 
+-				bissreporths : process
+-				begin
+-					report("BISS HS Clock: "& integer'image(ClockHigh));
+-				end process;
++				assert false report "BISS HS Clock: "& integer'image(ClockHigh) severity note;
+ 				BISS: entity work.biss
+ 				port  map ( 
+ 					clk => clklow,
+@@ -2706,10 +2697,7 @@
+ 					);
+ 			end generate;
+ 			makelsbiss: if (ClockHigh > 100000000) generate 
+-				bissreportls : process
+-				begin
+-					report("BISS HS Clock: "& integer'image(ClockLow));
+-				end process;
++				assert false report "BISS HS Clock: "& integer'image(ClockLow) severity note;
+ 				BISS: entity work.biss
+ 				port  map ( 
+ 					clk => clklow,
+@@ -3110,10 +3098,7 @@
+ 	begin		
+ 		makepktuartrs: for i in 0 to PktUARTs -1 generate
+ 			makepktuartrsv2: if PktUARTRVersion = 2 generate
+-				pktuartrv2report: process
+-				begin
+-					report("Generating V2 PktUARTR, Chan: "& integer'image(i));
+-				end process;
++				assert false report "Generating V2 PktUARTR, Chan: "& integer'image(i) severity note;
+ 				pktuartr: entity work.pktuartrv2	
+ 				generic map (
+ 					MaxFrameSize => 1024,
+@@ -3133,10 +3118,7 @@
+ 					);
+ 			end generate;
+ 			makepktuartrsv3: if PktUARTRVersion = 3 generate	
+-				pktuartrv3report: process
+-				begin
+-					report("Generating V3 PktUARTR, Chan: "& integer'image(i));
+-				end process;
++				assert false report "Generating V3 PktUARTR, Chan: "& integer'image(i) severity note;
+ 				pktuartr: entity work.pktuartrv3
+ 				generic map (
+ 					MaxFrameSize => 1024,
+@@ -3216,10 +3198,7 @@
+ 		
+ 		makepktuarttxs: for i in 0 to PktUARTs -1 generate
+ 			makepktuartxsv2: if PktUARTXVersion = 2 generate
+-				pktuartxv2report: process
+-				begin
+-					report("Generating V2 PktUARTX, Chan: "& integer'image(i));
+-				end process;
++				assert false report "Generating V2 PktUARTX, Chan: "& integer'image(i) severity note;
+ 				pktuartx: entity work.pktuartxv2	
+ 
+ 				generic map (
+@@ -3241,10 +3220,7 @@
+ 			end generate;	
+ 			
+ 			makepktuartrsv3: if PktUARTXVersion = 3 generate
+-				pktuarttv3report: process
+-				begin
+-					report("Generating V3 PktUARTT, Chan: "& integer'image(i));
+-				end process;
++				assert false report "Generating V3 PktUARTT, Chan: "& integer'image(i) severity note;
+ 				pktuartx: entity work.pktuartxv3	
+ 
+ 				generic map (

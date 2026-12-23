@@ -2673,10 +2673,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 	begin
 		makebisss: for i in 0 to BISSs -1 generate
 			makehsbiss: if (ClockHigh <= 100000000) generate 
-				bissreporths : process
-				begin
-					report("BISS HS Clock: "& integer'image(ClockHigh));
-				end process;
+				assert false report "BISS HS Clock: "& integer'image(ClockHigh) severity note;
 				BISS: entity work.biss
 				port  map ( 
 					clk => clklow,
@@ -2700,10 +2697,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 					);
 			end generate;
 			makelsbiss: if (ClockHigh > 100000000) generate 
-				bissreportls : process
-				begin
-					report("BISS HS Clock: "& integer'image(ClockLow));
-				end process;
+				assert false report "BISS HS Clock: "& integer'image(ClockLow) severity note;
 				BISS: entity work.biss
 				port  map ( 
 					clk => clklow,
@@ -3104,10 +3098,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 	begin		
 		makepktuartrs: for i in 0 to PktUARTs -1 generate
 			makepktuartrsv2: if PktUARTRVersion = 2 generate
-				pktuartrv2report: process
-				begin
-					report("Generating V2 PktUARTR, Chan: "& integer'image(i));
-				end process;
+				assert false report "Generating V2 PktUARTR, Chan: "& integer'image(i) severity note;
 				pktuartr: entity work.pktuartrv2	
 				generic map (
 					MaxFrameSize => 1024,
@@ -3127,10 +3118,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 					);
 			end generate;
 			makepktuartrsv3: if PktUARTRVersion = 3 generate	
-				pktuartrv3report: process
-				begin
-					report("Generating V3 PktUARTR, Chan: "& integer'image(i));
-				end process;
+				assert false report "Generating V3 PktUARTR, Chan: "& integer'image(i) severity note;
 				pktuartr: entity work.pktuartrv3
 				generic map (
 					MaxFrameSize => 1024,
@@ -3210,10 +3198,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 		
 		makepktuarttxs: for i in 0 to PktUARTs -1 generate
 			makepktuartxsv2: if PktUARTXVersion = 2 generate
-				pktuartxv2report: process
-				begin
-					report("Generating V2 PktUARTX, Chan: "& integer'image(i));
-				end process;
+				assert false report "Generating V2 PktUARTX, Chan: "& integer'image(i) severity note;
 				pktuartx: entity work.pktuartxv2	
 
 				generic map (
@@ -3235,10 +3220,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 			end generate;	
 			
 			makepktuartrsv3: if PktUARTXVersion = 3 generate
-				pktuarttv3report: process
-				begin
-					report("Generating V3 PktUARTT, Chan: "& integer'image(i));
-				end process;
+				assert false report "Generating V3 PktUARTT, Chan: "& integer'image(i) severity note;
 				pktuartx: entity work.pktuartxv3	
 
 				generic map (
