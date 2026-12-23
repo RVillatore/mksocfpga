@@ -37,11 +37,14 @@ and the files that need a note.
    not covered by rule 1 (NOTICE 5.1). Our changes to such a file are
    GPL-2.0-or-later (decided by the maintainer 2026-12-23).
 
-Copyright of the fork's own files and changes: Copyright (C) 2026 MeLLo and
-contributors.
-
 5. HW/machinetalk-protobuf/ is under the MIT licence
    (HW/machinetalk-protobuf/LICENSE).
 
 NOTICE states what each group contains and records the changes made to Mesa
 files. It describes what the file headers say; it is not legal advice.
+
+Copyright
+---------
+
+Copyright of the fork's own files and changes (rules 1 and 4, and our additions
+to Mesa files under rule 1): Copyright (C) 2026 MeLLo and contributors.

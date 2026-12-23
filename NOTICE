@@ -13,7 +13,8 @@ Where a file has a header, the header decides.
 ----------------
 
 Files added by this fork that carry no other header are under GPL-2.0-or-later
-(LICENSE, rule 1; text in LICENSES/GPL-2.0.txt).
+(LICENSE, rule 1; text in LICENSES/GPL-2.0.txt). Copyright of the fork's own
+files and changes: Copyright (C) 2026 MeLLo and contributors.
 
 2. Mesa Electronics HostMot2 VHDL
 ---------------------------------
@@ -123,19 +124,19 @@ header grants no licence. They are not Mesa files.
 ----------------------------------------------------------------
 
 import-mesa.py applies the patches in HW/hm2-mesa/patches/ to the imported
-files. The patch files give the date, the reason and the exact changes. The
-files below differ from Mesa's originals (SHA-256 before and after are in
+files. The patch files give the reason and the exact changes; the dates of
+the changes are given here. The files below differ from Mesa's originals (SHA-256 before and after are in
 HW/hm2-mesa/MESA-SOURCE):
 
-  upstream/IDROMConst.vhd  P1: appends the Machinekit firmware-ID, NANOADC and
+  upstream/IDROMConst.vhd  P1 (changed 2026-12-23): appends the Machinekit firmware-ID, NANOADC and
                            CAPSENSE constants. The patched file has an
                            in-file comment saying so.
-  upstream/hmtimers.vhd    P2: DPLL prescaler reloads at count 0 or 1.
-  upstream/hostmot2.vhd    P3: report processes turned into concurrent
+  upstream/hmtimers.vhd    P2 (changed 2026-12-23): DPLL prescaler reloads at count 0 or 1.
+  upstream/hostmot2.vhd    P3 (changed 2026-12-23): report processes turned into concurrent
                            assertions so Quartus accepts them (8 hunks).
 
-Only the patch files carry the change notice for hostmot2.vhd and
-hmtimers.vhd. A one-line comment inserted by the import script after the
+The change notice for hostmot2.vhd and hmtimers.vhd is this section and the
+patch files. A one-line comment inserted by the import script after the
 header would make the notice visible in the file itself; that is proposed, not
 done (the script is not changed by this notice).
 
@@ -206,18 +207,18 @@ an own DE10-Nano top level is planned before milestone M4 (task TOP-1).
                                           Machinekit's mksocfpga; licence not
                                           stated in the file
   HW/zynq-ip, HW/VivadoProjects           Zynq/Vivado projects inherited from
-                                          mksocfpga; headers per file, 13
-                                          carry the Mesa dual licence; many
-                                          have none. Tool-generated files may
-                                          be subject to the Xilinx licence
-                                          (not checked).
-                                          6 more files there (jdcb_io.vhd,
-                                          jdcb_ins.vhd x2,
-                                          hm2_axilite_gen32_simreg.vhd,
-                                          hm2_axilite_int.vhd, hm2_io_ts.vhd)
-                                          are (C) 2016 Devin Hughes, JD
-                                          Squared, under the same dual
-                                          licence.
+                                          mksocfpga; headers per file. 19
+                                          files carry the Mesa dual licence.
+                                          Holders: Peter C. Wallace (3
+                                          files: two hostmot2.vhd, wordpr.vhd),
+                                          Devin Hughes, JD Squared, 2016 (9
+                                          files), both (7 PIN_*.vhd files in
+                                          HW/VivadoProjects/*/const/). Three
+                                          component.xml files name JD Squared
+                                          as vendor only and state no licence.
+                                          Many other files have no header.
+                                          Tool-generated files may be subject
+                                          to the Xilinx licence (not checked).
 
 5.1 Machinekit-origin files without a header: no licence stated
 ---------------------------------------------------------------
@@ -236,7 +237,10 @@ Our changes to such a file (for example to a build.sh) are GPL-2.0-or-later
 -------------------------
 
 HW/hm2/ is the HostMot2 copy that mksocfpga carried before this fork. It is
-kept unchanged for the DE0-Nano, Cramps and Zynq projects.
+kept for the DE0-Nano, Cramps and Zynq projects. Compared with upstream
+mksocfpga master (e27a23b) the only change is one added file,
+config/DE0_Nano_SoC_DB25/PIN_4s6p1q_DPLL_GPIO_GPIO_GPIO.vhd (commit 4074178,
+2026-12-21, with the copied Mesa dual-licence header).
 
   * 2016-01-31 (commit d8049ce): first import of the Mesa HostMot2 VHDL by
     Michael Brown.
