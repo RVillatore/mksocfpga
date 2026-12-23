@@ -1,0 +1,10 @@
+# HostMot2 from the HW/hm2-mesa tree for the Cyclone V SoC projects (build.sh HM2_TREE=mesa):
+# the Altera shims for Xilinx SRL16E (HW/cv-megawizard, shared with the legacy tree) and the
+# generated Mesa file list. Card and PIN files come from config/<project>/hm2_<project>.qip.
+set_global_assignment -name SEARCH_PATH [file join $::quartus(qip_path) ../cv-megawizard/lpm-ip]
+set_global_assignment -name SEARCH_PATH [file join $::quartus(qip_path) ../cv-megawizard]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../cv-megawizard/lpm_pack.vhd]
+set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) ../cv-megawizard/lpm-ip/lpm_mux16.qip]
+set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) ../cv-megawizard/lpm-ip/lpm_shiftreg16.qip]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../cv-megawizard/SRL16E.vhd]
+set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) hm2_mesa.qip]

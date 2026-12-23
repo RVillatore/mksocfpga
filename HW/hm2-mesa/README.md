@@ -13,6 +13,8 @@ Cramps and Zynq projects). `build.sh` selects it with `HM2_TREE=mesa` (task G4b-
 | `MESA-SOURCE` | zip URL, ETag, SHA-256, per-file SHA-256 before/after patches | script |
 | `IMPORT-REPORT.md` | files, patches, checks, skipped entries, comparison with a baseline | script |
 | `hm2_mesa.qip` | Quartus file list for `upstream/` and `local/`, dependency order | script |
+| `hm2_mesa_socfpga.qip` | project-level qip: HW/cv-megawizard SRL16E/LPM shims + `hm2_mesa.qip` | us |
+| `config/DE10_Nano_SoC_FB_DB25/` | card file (ClockHigh 133.33 MHz) and PIN files for this tree, with their qip | us |
 
 Import or re-import (the script never downloads; fetch the zip first and record it):
 
