@@ -1720,10 +1720,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 	
 	makepwmgens : for i in 0 to PWMGens-1 generate
 		makestandardpwms: if PWMVersion = 0 generate
-			standardpwmreport: process
-			begin
-				report("Generating standard PWM, Chan: "& integer'image(i));
-			end process;
+			assert false report "Generating standard PWM, Chan: "& integer'image(i) severity note;
 			pwmgenx: entity work.pwmpdmgenh
 			generic map ( 
 				buswidth => BusWidth,
@@ -1742,10 +1739,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
 				);	
 			end generate;
 		makeditheredpwms: if PWMVersion > 0 generate			-- versions > 0 have dither capability
-			ditheredpwmreport: process
-			begin
-				report("Generating dithered PWM, Chan: "& integer'image(i));
-			end process;
+			assert false report "Generating dithered PWM, Chan: "& integer'image(i) severity note;
 			pwmgenx: entity work.dpwmpdmgenh
 			generic map ( 
 				buswidth => BusWidth,
