@@ -138,16 +138,14 @@ hmtimers.vhd. A one-line comment inserted by the import script after the
 header would make the notice visible in the file itself; that is proposed, not
 done (the script is not changed by this notice).
 
-Our additions to Mesa files (PROPOSED, pending the maintainer's decision)
------------------------------------------------------------------------
-Candidates: the firmware ID block and read decode in
+Our additions to Mesa files (decided by the maintainer 2026-12-23)
+-----------------------------------------------------------------
+The firmware ID block and read decode in
 HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/hostmot2_cfg_mesa.vhd.in (modelled on
 the logic the legacy hostmot2.vhd had; the file sits under Peter Wallace's 2007
-header) and patches P1 to P3 above. Proposal: offer them under the same
-disjunctive dual licence as the file they change, so each file has one set of
-terms. The alternative is GPL-2.0-or-later only for our additions. Not decided;
-either choice is a one-line change here, in LICENSE rule 1 and in the comment of
-hostmot2_cfg_mesa.vhd.in.
+header) and patches P1 to P3 above are offered under the same disjunctive dual
+licence as the file they change (GPL-2.0-or-later or 3-clause BSD), so each
+file has one set of terms.
 
 3. Altera / Intel files
 -----------------------

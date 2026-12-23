@@ -69,8 +69,8 @@ use IEEE.std_logic_UNSIGNED.ALL;
 
 -- Modifications for the DE10-Nano (HW/hm2-mesa tree): Copyright (C) 2026, the contributors of
 -- this fork. They are the firmware ID block, its read decode and the changes listed below.
--- Proposed, pending the maintainer's decision: offered under the same disjunctive dual
--- license as the header above. See NOTICE.
+-- Decided by the maintainer 2026-12-23: offered under the same disjunctive dual license
+-- as the header above. See NOTICE.
 --
 -- HostMot2 configuration wrapper for the HW/hm2-mesa tree (build.sh HM2_TREE=mesa).
 -- Differs from hostmot2_cfg.vhd.in (legacy tree): current Mesa HostMot2 has no
