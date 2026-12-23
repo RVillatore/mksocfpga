@@ -3799,7 +3799,7 @@ constant UseStepgenProbe: boolean := PinExists(ThePinDesc,StepGenTag,StepGenProb
    use ieee.numeric_std.all;
 
 	constant defaultdivisor : real := round((real(ClockLow)/2000000.0)) -1.0; -- nominal 2 MHz
-	constant shiftdiv : unsigned := (to_unsigned(integer(defaultdivisor),8));
+	constant shiftdiv : ieee.numeric_std.unsigned := (ieee.numeric_std.to_unsigned(integer(defaultdivisor),8));
 	signal LoadXY2ModAccelX: std_logic_vector(XY2Mods -1 downto 0);
 	signal ReadXY2ModAccelX: std_logic_vector(XY2Mods -1 downto 0);
 	signal LoadXY2ModAccelY: std_logic_vector(XY2Mods -1 downto 0);
