@@ -16,7 +16,9 @@ and the files that need a note.
    file that already had a licence stay under that file's licence (see 2, 3).
    Files copied with a header, such as the card and PIN files in
    HW/hm2-mesa/config/, keep that header (see 2).
-   The patches in HW/hm2-mesa/patches/ are changes to Mesa files and follow 2.
+   The patches in HW/hm2-mesa/patches/ are changes to Mesa files. PROPOSED,
+   pending the maintainer's decision: they follow 2 (Mesa's dual licence).
+   The alternative is GPL-2.0-or-later only. See NOTICE.
 
 2. Mesa Electronics HostMot2 VHDL (HW/hm2-mesa/upstream/ and the Mesa-derived
    files in HW/hm2/): the disjunctive dual licence stated in the file headers,
@@ -30,7 +32,10 @@ and the files that need a note.
 3. Files from Altera/Intel, Terasic and other third parties keep their own
    terms. They are not covered by the GPL grant above. NOTICE lists them.
 
-4. HW/machinetalk-protobuf/ is under the MIT licence
+4. Machinekit-origin files without a header have no stated licence and are
+   not covered by rule 1 (NOTICE 5.1).
+
+5. HW/machinetalk-protobuf/ is under the MIT licence
    (HW/machinetalk-protobuf/LICENSE).
 
 NOTICE states what each group contains and records the changes made to Mesa

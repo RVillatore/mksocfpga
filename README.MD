@@ -91,6 +91,9 @@ without a header) and the header of the file you use.
   lists them.
 - Altera/Intel and Terasic files keep their own terms, which are more
   restrictive. `NOTICE` lists them.
+- `HW/machinetalk-protobuf/` is MIT. `SW/MK/kernel-drivers/hm2reg_uio-module/`
+  is GPL version 2 only. Machinekit files without a header have no stated
+  licence.
 
 `HW/hm2/` is the HostMot2 copy mksocfpga carried before this fork (first import
 2016-01-31, refreshed 2016-03-10, then Machinekit edits). The DE10-Nano build
