@@ -13,7 +13,8 @@ and the files that need a note.
    HW/hm2-mesa/local/unisim_stub.vhd, HW/firmware-tag/genfwid3.py,
    HW/QuartusProjects/Common/idrom_list.py,
    HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/soc_system.v. Our changes to a
-   file that already had a licence stay under that file's licence (see 2, 3).
+   non-Mesa file that already had a licence stay under that file's licence
+   (see 3). For Mesa files see the PROPOSED note below.
    Files copied with a header, such as the card and PIN files in
    HW/hm2-mesa/config/, keep that header (see 2).
    The patches in HW/hm2-mesa/patches/ are changes to Mesa files. PROPOSED,

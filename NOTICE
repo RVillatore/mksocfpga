@@ -210,6 +210,13 @@ task G4b-7.
                                           have none. Tool-generated files may
                                           be subject to the Xilinx licence
                                           (not checked).
+                                          6 more files there (jdcb_io.vhd,
+                                          jdcb_ins.vhd x2,
+                                          hm2_axilite_gen32_simreg.vhd,
+                                          hm2_axilite_int.vhd, hm2_io_ts.vhd)
+                                          are (C) 2016 Devin Hughes, JD
+                                          Squared, under the same dual
+                                          licence.
 
 5.1 Machinekit-origin files without a header: no licence stated
 ---------------------------------------------------------------
@@ -238,7 +245,9 @@ kept unchanged for the DE0-Nano, Cramps and Zynq projects.
     and added files: hostmot3.vhd (Wallace header) and irqlogics_periodic.vhd
     ((C) 2016 Devin Hughes, JD Squared, dual licence).
   * The Mesa headers say 2007, 2009 and 2010 (Peter C. Wallace); other headers
-    in the tree name other holders (see above). There is no version string or
+    in the tree name other holders: the DE0 card file is (C) 2016 Charles
+    Steinkuehler, irqlogics_periodic.vhd is (C) 2016 Devin Hughes, JD Squared
+    (all dual licence). There is no version string or
     build date in the files.
 
 Which Mesa release it came from is not known beyond that. Its files keep the
