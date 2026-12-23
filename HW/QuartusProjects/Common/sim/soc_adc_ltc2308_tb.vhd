@@ -35,6 +35,11 @@ use ieee.numeric_std.all;
 use std.env.all;
 
 entity soc_adc_ltc2308_tb is
+    generic (
+        -- initial value of the ADC pins as the testbench sees them before the block drives them:
+        -- 'U' (default) or '0'; the block must give clean low idle levels either way
+        SIG_INIT : std_logic := 'U'
+    );
 end entity;
 
 architecture sim of soc_adc_ltc2308_tb is
@@ -65,7 +70,7 @@ architecture sim of soc_adc_ltc2308_tb is
     signal din     : std_logic_vector(31 downto 0) := (others => '0');
     signal dout    : std_logic_vector(31 downto 0);
     signal sel     : std_logic;
-    signal convst, sck, sdi : std_logic;
+    signal convst, sck, sdi : std_logic := SIG_INIT;
     signal sdo     : std_logic := 'X';
 
     -- conversion log of the model
@@ -75,6 +80,7 @@ architecture sim of soc_adc_ltc2308_tb is
     signal conv_n    : natural := 0;
     signal last_code : int_array := (others => -1);   -- index = channel 0..7
     signal model_err : natural := 0;
+    signal pin_err   : natural := 0;
 
     signal tb_done   : boolean := false;
     signal relax     : boolean := false;   -- reset test: a cut frame is a note, not an error
@@ -132,7 +138,7 @@ begin
         end if;
 
         -- CONVST
-        if convst'event and convst = '1' then
+        if rising_edge(convst) then          -- a real 0 -> 1 edge, not U -> 1 at time 0
             if converting then
                 err("CONVST rising during a conversion");
             end if;
@@ -185,7 +191,7 @@ begin
             framed := true;
             nsck := 0;
             sdo <= 'Z';
-        elsif convst'event and convst = '0' then
+        elsif falling_edge(convst) then
             if now - t_rise < T_WHCONV then
                 err("CONVST high " & time'image(now - t_rise) & " < 20 ns");
             end if;
@@ -196,7 +202,7 @@ begin
         end if;
 
         -- SCK
-        if sck'event and sck = '1' then
+        if rising_edge(sck) then
             if converting then
                 err("SCK rising during a conversion");
             end if;
@@ -217,7 +223,7 @@ begin
                 end if;
             end if;
             nsck := nsck + 1;
-        elsif sck'event and sck = '0' then
+        elsif falling_edge(sck) then
             if now - t_sck_rise < T_SCKHL then
                 err("SCK high time too short");
             end if;
@@ -526,6 +532,7 @@ begin
         relax <= false;
 
         check(model_err = 0, "model-timing-checks", integer'image(model_err) & " model errors");
+        check(pin_err = 0, "pins-low-in-reset-and-defined", integer'image(pin_err) & " pin errors");
 
         if fails = 0 and model_err = 0 then
             report "ADC2A_TB PASS";
@@ -535,6 +542,26 @@ begin
         tb_done <= true;
         wait for 100 ns;
         finish;
+    end process;
+
+    -- CONVST and SCK idle low during reset and from the first clock on (no nap at power-up)
+    idle_low : process (clk)
+        variable seen_clk : boolean := false;
+        variable low_n    : natural := 0;   -- clock edges seen with reset_n low
+    begin
+        if rising_edge(clk) then
+            if reset_n = '0' then low_n := low_n + 1; else low_n := 0; end if;
+            -- from the 2nd edge in reset on: the 1st edge with reset_n low loads the reset values
+            if seen_clk and low_n >= 2 and (convst /= '0' or sck /= '0' or sdi /= '0') then
+                report "FAIL: ADC pins not low during reset at " & time'image(now) severity error;
+                pin_err <= pin_err + 1;
+            end if;
+            if now > 0 ns and (is_x(convst) or is_x(sck) or is_x(sdi)) then
+                report "FAIL: ADC pins undefined at " & time'image(now) severity error;
+                pin_err <= pin_err + 1;
+            end if;
+            seen_clk := true;
+        end if;
     end process;
 
     watchdog : process
