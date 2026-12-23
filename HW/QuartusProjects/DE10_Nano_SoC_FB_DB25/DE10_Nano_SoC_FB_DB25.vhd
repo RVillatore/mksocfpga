@@ -23,6 +23,12 @@
 --     Quartus 25.1 port, see README.md).
 --   - HostMot2 on the two 40-pin GPIO headers: 68 I/O (four DB25 headers of 17 pins) and four
 --     status LEDs. Interrupt request also on ARDUINO_IO(15).
+--   - LTC2308 ADC: the own block soc_adc_ltc2308 (HW/QuartusProjects/Common) on the hm2reg bus,
+--     register page SOCADCAddr (bus bytes 0x0300-0x03FF: control 0x0300, data 0x0304), read by
+--     the LinuxCNC hm2_soc_ol driver with adc=1. It runs on FPGA_CLK1_50, the clock of the
+--     hm2reg bridge, so the bus strobes and the address are synchronous to it. On reads of its
+--     page the bridge gets the block's data instead of HostMot2's. A layout lists the block in
+--     its IDROM (NANOADC, gtag 132) only if it is an *_ADC layout; the block is built in all.
 --   - HPS reset requests from an In-System Sources and Probes instance (JTAG), stretched by
 --     edge detectors; debounced KEY inputs; LED(0) blinks at 1 Hz while the HPS-to-FPGA reset
 --     is released; LED(7..1) are the soc_system LED PIO.
@@ -30,8 +36,8 @@
 --     HDMI_I2C_SDA are released (high impedance), so the transmitter keeps its power-on state;
 --     the audio pins are not driven and HDMI_TX_INT is not used.
 --
--- Clocks: FPGA_CLK1_50 feeds soc_system; FPGA_CLK2_50 is the 50 MHz fabric clock (HostMot2
--- clklow, debounce, reset logic, LED blinker). FPGA_CLK3_50 is not used.
+-- Clocks: FPGA_CLK1_50 feeds soc_system and the ADC block; FPGA_CLK2_50 is the 50 MHz fabric
+-- clock (HostMot2 clklow, debounce, reset logic, LED blinker). FPGA_CLK3_50 is not used.
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -59,7 +65,7 @@ entity DE10_Nano_SoC_FB_DB25 is
         ARDUINO_IO       : inout std_logic_vector(15 downto 0);
         ARDUINO_RESET_N  : inout std_logic;
 
-        -- LTC2308 ADC (not used, outputs held low)
+        -- LTC2308 ADC (soc_adc_ltc2308)
         ADC_CONVST       : out   std_logic;
         ADC_SCK          : out   std_logic;
         ADC_SDI          : out   std_logic;
@@ -141,6 +147,11 @@ end entity DE10_Nano_SoC_FB_DB25;
 
 architecture rtl of DE10_Nano_SoC_FB_DB25 is
 
+    -- Register page of the ADC block: hm2 word address bits 13..6 (bus byte address bits 15..8).
+    -- Keep this exact form: the hm2-layout tool of the LinuxCNC fork reads the page from this
+    -- declaration for the NANOADC IDROM entry. Must not be a HostMot2 page of any layout.
+    constant SOCADCAddr   : std_logic_vector(7 downto 0) := x"03";
+
     -- fabric clock and the reset released by the HPS
     signal clk50          : std_logic;
     signal fabric_rst_n   : std_logic;
@@ -168,6 +179,11 @@ architecture rtl of DE10_Nano_SoC_FB_DB25 is
     signal hm2_irq        : std_logic;
     signal hm2_clk100     : std_logic;
     signal hm2_clk200     : std_logic;
+    signal hm2_obus       : std_logic_vector(31 downto 0);  -- HostMot2 read data
+
+    -- ADC block read data and page select
+    signal adc_dout       : std_logic_vector(31 downto 0);
+    signal adc_sel        : std_logic;
 
     -- HDMI pixel clock and video port of soc_system (held low by soc_system.v)
     signal pixel_clk      : std_logic;
@@ -187,9 +203,8 @@ begin
 
     ARDUINO_IO(15)  <= hm2_irq;
 
-    ADC_CONVST      <= '0';
-    ADC_SCK         <= '0';
-    ADC_SDI         <= '0';
+    -- bus read data: the ADC block on its page, HostMot2 everywhere else
+    hm2_from_core   <= adc_dout when adc_sel = '1' else hm2_obus;
 
     HDMI_TX_CLK     <= pixel_clk;
     HDMI_TX_D       <= video_data(23 downto 0);
@@ -319,6 +334,31 @@ begin
         );
 
     ---------------------------------------------------------------------------------------------
+    -- LTC2308 ADC on the hm2reg bus, page SOCADCAddr. clk is the bridge clock FPGA_CLK1_50 (not
+    -- clk50): hm2_rd/hm2_wr/hm2_addr/hm2_to_core come from the bridge in that clock domain.
+    -- CLK_HZ is the frequency of that clock; the block's datasheet timing asserts use it.
+    ---------------------------------------------------------------------------------------------
+    adc : entity work.soc_adc_ltc2308
+        generic map (
+            PAGE   => SOCADCAddr,
+            CLK_HZ => 50_000_000
+        )
+        port map (
+            clk        => FPGA_CLK1_50,
+            reset_n    => fabric_rst_n,
+            addr       => hm2_addr,
+            rd         => hm2_rd,
+            wr         => hm2_wr,
+            din        => hm2_to_core,
+            dout       => adc_dout,
+            sel        => adc_sel,
+            adc_convst => ADC_CONVST,
+            adc_sck    => ADC_SCK,
+            adc_sdi    => ADC_SDI,
+            adc_sdo    => ADC_SDO
+        );
+
+    ---------------------------------------------------------------------------------------------
     -- HPS reset requests over JTAG (In-System Sources and Probes), stretched to the widths the
     -- HPS reset manager needs: cold 6, warm 2, debug 32 clk50 cycles, rising edge of the source
     ---------------------------------------------------------------------------------------------
@@ -379,7 +419,7 @@ begin
     hm2 : entity work.HostMot2_cfg
         port map (
             ibus       => hm2_to_core,
-            obus       => hm2_from_core,
+            obus       => hm2_obus,
             addr       => hm2_addr,
             readstb    => hm2_rd,
             writestb   => hm2_wr,
