@@ -26,10 +26,12 @@
 --   - HPS reset requests from an In-System Sources and Probes instance (JTAG), stretched by
 --     edge detectors; debounced KEY inputs; LED(0) blinks at 1 Hz while the HPS-to-FPGA reset
 --     is released; LED(7..1) are the soc_system LED PIO.
---   - HDMI transmitter register setup over I2C (I2C_HDMI_Config, HW/QuartusProjects/Common).
+--   - HDMI: no transmitter register setup (the I2C setup block was removed). HDMI_I2C_SCL and
+--     HDMI_I2C_SDA are released (high impedance), so the transmitter keeps its power-on state;
+--     the audio pins are not driven and HDMI_TX_INT is not used.
 --
 -- Clocks: FPGA_CLK1_50 feeds soc_system; FPGA_CLK2_50 is the 50 MHz fabric clock (HostMot2
--- clklow, debounce, reset logic, LED blinker, HDMI setup). FPGA_CLK3_50 is not used.
+-- clklow, debounce, reset logic, LED blinker). FPGA_CLK3_50 is not used.
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -191,6 +193,10 @@ begin
 
     HDMI_TX_CLK     <= pixel_clk;
     HDMI_TX_D       <= video_data(23 downto 0);
+
+    -- HDMI transmitter I2C bus released: nothing configures the transmitter
+    HDMI_I2C_SCL    <= 'Z';
+    HDMI_I2C_SDA    <= 'Z';
 
     -- STM hardware events: [13:10] switches, [9:2] LEDs (bit 9 has no LED PIO bit), [1:0] keys
     trace_events    <= std_logic_vector'(27 downto 14 => '0') & SW & '0' & pio_leds & keys_clean;
@@ -362,19 +368,6 @@ begin
             end if;
         end if;
     end process heartbeat;
-
-    ---------------------------------------------------------------------------------------------
-    -- HDMI transmitter register setup over I2C, from configuration (no reset, READY unused)
-    ---------------------------------------------------------------------------------------------
-    hdmi_setup : I2C_HDMI_Config
-        port map (
-            iCLK        => clk50,
-            iRST_N      => '1',
-            I2C_SCLK    => HDMI_I2C_SCL,
-            I2C_SDAT    => HDMI_I2C_SDA,
-            HDMI_TX_INT => HDMI_TX_INT,
-            READY       => open
-        );
 
     ---------------------------------------------------------------------------------------------
     -- HostMot2. Clocks: clklow = clk50, clkmed = 100 MHz, clkhigh = 200 MHz (soc_system PLL).

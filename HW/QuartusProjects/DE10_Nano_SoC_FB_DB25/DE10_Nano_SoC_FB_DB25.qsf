@@ -712,7 +712,6 @@ set_global_assignment -name QIP_FILE "../../cv-ip/altsource_probe/hps_reset.qip"
 set_global_assignment -name VERILOG_FILE "../../cv-ip/edge_detect/altera_edge_detector.v"
 set_global_assignment -name QIP_FILE soc_system_core/synthesis/soc_system_core.qip
 set_global_assignment -name VERILOG_FILE soc_system.v
-set_global_assignment -name QIP_FILE ../Common/hdmi_config.qip
 set_global_assignment -name VHDL_FILE DE10_Nano_SoC_FB_DB25.vhd
 
 
