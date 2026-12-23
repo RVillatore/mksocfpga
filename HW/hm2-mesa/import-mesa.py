@@ -19,7 +19,10 @@ What it does (plan/g4b-plan.md section 3):
   5. Adds the files in ``local/`` (our own sources, e.g. the UNISIM stub).
   6. Runs the static checks: one design unit per file, every name defined once,
      every ``entity work.X`` / ``use work.X`` / component resolved inside the set
-     or listed with ``@external-entity``, UNISIM users covered by a local stub.
+     or listed with ``@external-entity`` / ``@unbound-entity``, no ``entity <lib>.X``
+     from another library, every instantiated component declared in the same file,
+     a ``use``d work package or a local stub package (order and scope not checked),
+     UNISIM users covered by a local stub.
   7. Writes ``upstream/`` (the listed Mesa files, after patches), ``hm2_mesa.qip``,
      ``MESA-SOURCE`` and ``IMPORT-REPORT.md``.  Only files that change are written;
      a second run with the same inputs writes nothing.
@@ -41,12 +44,14 @@ import sys
 import tempfile
 import warnings
 import zipfile
+import zlib
 
 SCRIPT_VERSION = "1"
 
 MAX_ENTRY_BYTES = 32 * 1024 * 1024
 MAX_TOTAL_BYTES = 256 * 1024 * 1024
 MAX_ENTRIES = 10000
+MAX_HUNK_OFFSET = 20  # lines; larger offsets need --allow-offset
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.+-]*$")
 SAFE_PATH_CHAR = re.compile(r"^[\x21-\x7e ]+$")
@@ -207,8 +212,11 @@ def open_zip(path, expected_sha):
 
 
 def read_entry(zf, info):
-    with zf.open(info) as f:
-        data = f.read(MAX_ENTRY_BYTES + 1)
+    try:
+        with zf.open(info) as f:
+            data = f.read(MAX_ENTRY_BYTES + 1)
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, EOFError, ValueError) as e:
+        raise ImportFailure("zip refused, corrupt or unsupported entry %r: %s" % (info.filename, e), 2)
     if len(data) > MAX_ENTRY_BYTES or len(data) != info.file_size:
         raise ImportFailure("%s: size differs from its header" % info.filename, 2)
     return data
@@ -309,7 +317,7 @@ def join_lines(lines):
     return "".join(t + e for t, e in lines).encode("latin-1")
 
 
-def apply_file_patch(pname, fp, data):
+def apply_file_patch(pname, fp, data, allow_offset=False):
     """Return (new bytes, list of applied offsets).  Raises ImportFailure on mismatch."""
     lines = split_lines(data)
     offsets = []
@@ -324,7 +332,13 @@ def apply_file_patch(pname, fp, data):
                 cands.append(pos)
         if not cands:
             raise ImportFailure("%s: hunk %d does not apply to %s (context not found)" % (pname, hno, fp.target))
-        pos = min(cands, key=lambda p: (abs(p - want), p))
+        if len(cands) > 1:
+            raise ImportFailure("%s: hunk %d is ambiguous in %s (context matches at lines %s)" % (
+                pname, hno, fp.target, ", ".join(str(c + 1) for c in cands)))
+        pos = cands[0]
+        if abs(pos - want) > MAX_HUNK_OFFSET and not allow_offset:
+            raise ImportFailure("%s: hunk %d applies to %s at offset %d (limit %d; use --allow-offset "
+                                "after checking the place)" % (pname, hno, fp.target, pos - want, MAX_HUNK_OFFSET))
         ctx_eols = [lines[pos + k][1] for k in range(len(old)) if lines[pos + k][1]]
         if ctx_eols:
             eol = ctx_eols[0]
@@ -381,7 +395,7 @@ def load_series(dest):
 COMMENT_RE = re.compile(r"--[^\n]*")
 ENTITY_RE = re.compile(r"^\s*entity\s+(\w+)\s+is\b", re.M)
 PACKAGE_RE = re.compile(r"^\s*package\s+(?!body\b)(\w+)\s+is\b", re.M)
-ENT_INST_RE = re.compile(r"\bentity\s+work\s*\.\s*(\w+)")
+ENT_INST_RE = re.compile(r"\bentity\s+(\w+)\s*\.\s*(\w+)")
 USE_RE = re.compile(r"\buse\s+work\s*\.\s*(\w+)")
 COMP_DECL_RE = re.compile(r"^\s*component\s+(\w+)", re.M)
 COMP_INST_RE = re.compile(r"\b\w+\s*:\s*(?:component\s+)?(\w+)\s+(?:generic|port)\s+map\b")
@@ -399,7 +413,8 @@ def scan_vhdl(data):
     return {
         "entities": ENTITY_RE.findall(text),
         "packages": PACKAGE_RE.findall(text),
-        "ent_refs": set(ENT_INST_RE.findall(text)),
+        "ent_refs": set(e for lib, e in ENT_INST_RE.findall(text) if lib == "work"),
+        "lib_ent_refs": set((lib, e) for lib, e in ENT_INST_RE.findall(text) if lib != "work"),
         "pkg_refs": set(USE_RE.findall(text)),
         "comp_decls": set(COMP_DECL_RE.findall(text)),
         "comp_insts": set(n for n in COMP_INST_RE.findall(text) if n not in VHDL_KEYWORDS),
@@ -440,6 +455,9 @@ def run_checks(files, local_names, manifest):
         for e in sorted(s["ent_refs"]):
             if e not in defined:
                 errors.append("%s: entity work.%s not defined by any imported file" % (p, e))
+        for lib, e in sorted(s["lib_ent_refs"]):
+            errors.append("%s: entity %s.%s: entities from libraries other than work are not "
+                          "provided (stubs hold component declarations only)" % (p, lib, e))
         for pk in sorted(s["pkg_refs"]):
             if pk not in defined:
                 errors.append("%s: use work.%s: package not defined by any imported file" % (p, pk))
@@ -750,7 +768,7 @@ def run_import(args, out=print):
         for fp in fps:
             if fp.target not in final:
                 raise ImportFailure("%s: target %s is not in the manifest" % (pname, fp.target))
-            final[fp.target], offs = apply_file_patch(pname, fp, final[fp.target])
+            final[fp.target], offs = apply_file_patch(pname, fp, final[fp.target], getattr(args, "allow_offset", False))
             patched_by.setdefault(fp.target, []).append(pname)
             patch_log.append((pname, sha256_bytes(raw), fp.target, len(fp.hunks), offs))
     hunks_total = sum(x[3] for x in patch_log)
@@ -887,7 +905,9 @@ def run_import(args, out=print):
             "- PASS: every file holds one design unit and every name is defined once "
             "(%d entities, %d packages incl. local)." % (info["entities"], info["packages"]),
             "- PASS: every `entity work.X`, `use work.X` and component resolves inside the import "
-            "or to an `@external-entity` (%s); every instantiated component is declared." % (", ".join(info["external_used"]) or "none used")]
+            "or to an `@external-entity` (%s); no `entity <lib>.X` outside work; every instantiated component "
+            "has a declaration in the same file, a `use`d work package or a local stub package (declaration "
+            "order and scope are not checked)." % (", ".join(info["external_used"]) or "none used")]
     for c, users in info["unbound_used"].items():
         rep.append("- NOTE: `%s` is declared but has no implementation (`@unbound-entity`); a layout that "
                    "elaborates %s fails in Quartus elaboration." % (c.upper(), ", ".join(users)))
@@ -1082,8 +1102,9 @@ def _selftest(base):
             open(os.path.join(d, "local", "unisim_stub.vhd"), "wb").write(FIX_STUB)
         return d
 
-    def run(dest, zp, sha=None, dry=False, baseline=None):
-        a = argparse.Namespace(zip=zp, dest=dest, sha256=sha, dry_run=dry, baseline=baseline, verbose=False)
+    def run(dest, zp, sha=None, dry=False, baseline=None, allow_offset=False):
+        a = argparse.Namespace(zip=zp, dest=dest, sha256=sha, dry_run=dry, baseline=baseline, verbose=False,
+                               allow_offset=allow_offset)
         msgs = []
         try:
             rc = run_import(a, out=msgs.append)
@@ -1203,6 +1224,68 @@ def _selftest(base):
         MAX_ENTRY_BYTES = saved
     check("unsafe: oversize entry refuses the whole zip", rc == 2 and "larger than" in log, log)
 
+    # corrupt entries: CRC error, local header name mismatch, unsupported compression
+    def corrupt(tag, mutate):
+        zp = os.path.join(base, tag + ".zip")
+        _mkzip(zp, good)
+        buf = bytearray(open(zp, "rb").read())
+        mutate(buf)
+        open(zp, "wb").write(bytes(buf))
+        dd = mkdest("c-" + tag)
+        st = _tree_state(dd)
+        rc, log = run(dd, zp, sha256_bytes(bytes(buf)))
+        check("corrupt: %s -> clean refusal (code 2), nothing written" % tag,
+              rc == 2 and "corrupt or unsupported entry" in log and _tree_state(dd) == st, log)
+
+    def local_hdr(buf, name):
+        i = buf.find(b"PK\x03\x04")
+        while i >= 0:
+            nl = int.from_bytes(buf[i + 26:i + 28], "little")
+            if bytes(buf[i + 30:i + 30 + nl]) == name:
+                return i, nl
+            i = buf.find(b"PK\x03\x04", i + 4)
+        raise AssertionError(name)
+
+    def crc_bad(buf):
+        i, _ = local_hdr(buf, b"leaf.vhd")
+        j = buf.find(b"PK\x01\x02")
+        while j >= 0:  # flip the CRC in the central directory entry of leaf.vhd
+            nl = int.from_bytes(buf[j + 28:j + 30], "little")
+            if bytes(buf[j + 46:j + 46 + nl]) == b"leaf.vhd":
+                buf[j + 16] ^= 0xFF
+            j = buf.find(b"PK\x01\x02", j + 4)
+
+    def name_bad(buf):
+        i, nl = local_hdr(buf, b"leaf.vhd")
+        buf[i + 30] = ord("X")
+
+    def method_bad(buf):
+        i, _ = local_hdr(buf, b"leaf.vhd")
+        j = buf.find(b"PK\x01\x02")
+        while j >= 0:
+            nl = int.from_bytes(buf[j + 28:j + 30], "little")
+            if bytes(buf[j + 46:j + 46 + nl]) == b"leaf.vhd":
+                buf[j + 10:j + 12] = (99).to_bytes(2, "little")
+            j = buf.find(b"PK\x01\x02", j + 4)
+        buf[i + 8:i + 10] = (99).to_bytes(2, "little")
+
+    corrupt("crc", crc_bad)
+    corrupt("header-name", name_bad)
+    corrupt("compression", method_bad)
+
+    # patch strictness: ambiguous context, large offset
+    amb = FIX_PKG.replace(b"\r\nend package", b"\r\n\tconstant LEDAddr : std_logic_vector(7 downto 0) := x\"02\";\r\n\r\nend package")
+    ambz = os.path.join(base, "amb.zip")
+    s = _mkzip(ambz, [("IDROMConst.vhd", amb), ("leaf.vhd", FIX_LEAF), ("hostmot2.vhd", FIX_TOP)])
+    amb_patch = FIX_PATCH.replace(b"@@ -5,3 +5,5 @@", b"@@ -5,2 +5,4 @@").replace(b" end package IDROMConst;\n", b"")
+    rc, log = run(mkdest("pamb", patch=amb_patch), ambz, s)
+    check("patch: ambiguous context refused", rc == 1 and "ambiguous" in log, log)
+    far = FIX_PATCH.replace(b"@@ -5,3 +5,5 @@", b"@@ -40,3 +40,5 @@")
+    rc, log = run(mkdest("pfar", patch=far), zgood, sgood)
+    check("patch: offset above the limit refused", rc == 1 and "--allow-offset" in log, log)
+    rc, log = run(mkdest("pfar2", patch=far), zgood, sgood, allow_offset=True)
+    check("patch: large offset accepted with --allow-offset", rc == 0 and "offsets [-35]" in log, log)
+
     # 7. manifest problems
     rc, log = run(mkdest("mmiss", manifest=FIX_MANIFEST + b"missing.vhd\n"), zgood, sgood)
     check("manifest: file not in zip fails", rc == 1 and "missing.vhd" in log, log)
@@ -1235,6 +1318,11 @@ def _selftest(base):
     s = _mkzip(twoz, good + [("two.vhd", FIX_EXTRA + FIX_EXTRA.replace(b"extra", b"extra2"))])
     rc, log = run(mkdest("ctwo", manifest=FIX_MANIFEST + b"two.vhd\n"), twoz, s)
     check("checks: two design units in one file fails", rc == 1 and "2 design units" in log, log)
+    libz = os.path.join(base, "libent.zip")
+    s = _mkzip(libz, [("IDROMConst.vhd", FIX_PKG), ("leaf.vhd", FIX_LEAF),
+                      ("hostmot2.vhd", FIX_TOP.replace(b"end a;", b"  u1: entity unisim.BUFG port map (O => open, I => clklow);\nend a;"))])
+    rc, log = run(mkdest("clib"), libz, s)
+    check("checks: entity from another library (unisim.BUFG) fails", rc == 1 and "entity unisim.bufg" in log, log)
 
     # 9. comparison against a baseline
     bdir = os.path.join(base, "baseline", "config")
@@ -1269,6 +1357,8 @@ def main(argv=None):
     ap.add_argument("--baseline", help="directory to compare against in the report (e.g. ../hm2); "
                     "default: the previous import in upstream/")
     ap.add_argument("--dry-run", action="store_true", help="check and list only; write nothing")
+    ap.add_argument("--allow-offset", action="store_true",
+                    help="accept patch hunks more than %d lines from their header position" % MAX_HUNK_OFFSET)
     ap.add_argument("-v", "--verbose", action="store_true", help="list every file also in a normal run")
     ap.add_argument("--selftest", action="store_true", help="run the built-in tests and exit")
     a = ap.parse_args(argv)

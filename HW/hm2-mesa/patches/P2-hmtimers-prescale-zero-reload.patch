@@ -1,10 +1,12 @@
 P2: hmtimers (HM2DPLL) prescaler reloads when the count is 0 or 1 (Machinekit 1520902).
 
-Mesa reloads PrescaleCount only at exactly 1, so a prescale register of 0 divides by 256
-and the counter wraps once after power-up. Machinekit's change (legacy HW/hm2/hmtimers.vhd:148,
-2016-08-17) makes 0 behave like 1. LinuxCNC writes prescale >= 1, so the difference is only
-before the first control write. Kept so the DPLL timing matches the G5a bitfiles; may be
-dropped after the G4b-4 simulation. Plan: plan/g4b-plan.md 1.2 K4, 3.3 P2.
+Mesa reloads PrescaleCount only at exactly 1, so a prescale value of 0 divides by 256;
+Machinekit's change (legacy HW/hm2/hmtimers.vhd:148, 2016-08-17) makes 0 behave like 1.
+LinuxCNC clamps the prescale to >= 1 (linuxcnc src/hal/drivers/mesa-hostmot2/dpll.c:162-166)
+and writes it with the control word, so under LinuxCNC the DPLL timing is the same with or
+without this patch. It only changes the prescaler before the first control write. Kept as
+harmless compatibility with the legacy tree; it can be dropped after the G4b-4 simulation.
+Plan: plan/g4b-plan.md 1.2 K4, 3.3 P2.
 
 --- a/hmtimers.vhd
 +++ b/hmtimers.vhd
