@@ -10,14 +10,17 @@
 --
 -- Self-check testbench of soc_adc_ltc2308 (VHDL-2008). Not part of any Quartus project.
 --
--- - An LTC2308 behavioural model with timing checks: tCONV 1.6 us (max, the model always takes
---   it), tACQ >= 240 ns (counted pessimistically from the 12th SCK falling edge of the frame
---   before), CONVST high >= 20 ns, no CONVST edge or SCK during a conversion, CONVST low when the
---   conversion ends (else the part would nap), SCK high/low >= 12.5 ns (40 MHz), 12 SCK per
---   frame, frame >= 2 us, SDI stable 10 ns around SCK rising, SDO undefined ('X') from 4 ns to
---   20 ns after each SCK falling edge and during a conversion. The 6-bit input word applies to
---   the next conversion; anything but single-ended unipolar awake is an error. Every conversion
---   is logged (channel, code) so the checker knows which code each word must carry.
+-- - An LTC2308 behavioural model with the timing of the LTC2308 datasheet (rev C, Timing
+--   Characteristics p.4-5, Timing and Control p.15, Figures 8/9): tCONV 1.6 us (max, the model
+--   always takes it), tACQ >= 240 ns from the 7th SCK rising edge to CONVST rising, tWHCONV
+--   >= 20 ns, CONVST back low within 40 ns of its rising edge ("for best performance", p.15),
+--   tWLCONVST >= 410 ns, tHCONVST >= 20 ns, no CONVST edge or SCK during a conversion, CONVST
+--   low when the conversion ends (else nap), tWHCLK/tWLCLK >= 10 ns, 12 SCK per frame, tCYC
+--   >= 2 us, tSUDI 0 / tHD 2.5 ns, SDO high-Z ('Z') while converting, MSB 15 ns (ten) after the
+--   conversion ends, undefined ('X') from thDO 4 ns to tdDO 12.5 ns after each SCK falling edge.
+--   The 6-bit input word applies to the next conversion (p.11); anything but single-ended
+--   unipolar awake is an error; channel decode per Table 1 (p.11). Every conversion is logged
+--   (channel, code) so the checker knows which code each word must carry.
 -- - A bus master with hm2reg_io timing: address 2 clocks before the strobe; read strobe 3
 --   clocks, the read value is the block output in the 3rd clock, and it must not change in
 --   clocks 2..3; write strobe 1 clock, one clock after slave_write, address held.
@@ -40,11 +43,15 @@ architecture sim of soc_adc_ltc2308_tb is
     constant T_CONV    : time := 1600 ns;
     constant T_ACQ     : time := 240 ns;
     constant T_WHCONV  : time := 20 ns;
-    constant T_SCKHL   : time := 12.5 ns;
+    constant T_SCKHL   : time := 10 ns;
+    constant T_CNVLOW  : time := 40 ns;    -- CONVST back low within 40 ns (best performance)
+    constant T_WLCNV   : time := 410 ns;
+    constant T_HCNV    : time := 20 ns;
+    constant T_EN      : time := 15 ns;
     constant T_CYC     : time := 2000 ns;
     constant T_HDO     : time := 4 ns;
-    constant T_DDO     : time := 20 ns;
-    constant T_SDI     : time := 10 ns;
+    constant T_DDO     : time := 12.5 ns;
+    constant T_HD      : time := 2.5 ns;
 
     constant A_CTRL    : natural := 16#00C0#;
     constant A_DATA    : natural := 16#00C1#;
@@ -90,6 +97,8 @@ begin
         variable t_mux       : time := -1 ms;   -- last change of the input selection
         variable t_sck_rise  : time := -1 ms;
         variable t_sck_fall  : time := -1 ms;
+        variable t_sck7      : time := -1 ms;   -- 7th SCK rising of the last frame
+        variable t_fall      : time := -1 ms;   -- last CONVST falling
         variable framed      : boolean := false;
         variable nsck        : natural := 0;     -- SCK rising edges in this frame
         variable inword      : std_logic_vector(5 downto 0) := (others => '0');
@@ -118,7 +127,8 @@ begin
             if convst = '1' then
                 err("CONVST still high at the end of the conversion (nap mode)");
             end if;
-            sdo <= result(11);   -- MSB on SDO, the next bits follow SCK falling edges
+            sdo <= 'X';                         -- bus enabled
+            sdo <= transport result(11) after T_EN;   -- MSB, the next bits follow SCK falling edges
         end if;
 
         -- CONVST
@@ -134,8 +144,14 @@ begin
                     err("frame had " & integer'image(nsck) & " SCK edges, not 12");
                 end if;
             end if;
-            if now - t_mux < T_ACQ then
-                err("acquisition time " & time'image(now - t_mux) & " < 240 ns");
+            if now - t_sck7 < T_ACQ then
+                err("tACQ (7th SCK rising to CONVST rising) " & time'image(now - t_sck7) & " < 240 ns");
+            end if;
+            if now - t_sck_fall < T_HCNV then
+                err("tHCONVST " & time'image(now - t_sck_fall) & " < 20 ns");
+            end if;
+            if framed and now - t_fall < T_WLCNV then
+                err("tWLCONVST " & time'image(now - t_fall) & " < 410 ns");
             end if;
             if now - t_rise < T_CYC then
                 err("throughput: frame " & time'image(now - t_rise) & " < 2 us");
@@ -168,11 +184,15 @@ begin
             t_rise := now;
             framed := true;
             nsck := 0;
-            sdo <= 'X';
+            sdo <= 'Z';
         elsif convst'event and convst = '0' then
             if now - t_rise < T_WHCONV then
                 err("CONVST high " & time'image(now - t_rise) & " < 20 ns");
             end if;
+            if now - t_rise > T_CNVLOW then
+                err("CONVST high " & time'image(now - t_rise) & " > 40 ns (datasheet: back low within 40 ns)");
+            end if;
+            t_fall := now;
         end if;
 
         -- SCK
@@ -183,10 +203,13 @@ begin
             if now - t_sck_fall < T_SCKHL then
                 err("SCK low time too short");
             end if;
-            if sdi'last_event < T_SDI then
-                err("SDI changed " & time'image(sdi'last_event) & " before SCK rising");
+            if sdi'event then
+                err("SDI changed at SCK rising (tSUDI 0)");
             end if;
             t_sck_rise := now;
+            if nsck = 6 then
+                t_sck7 := now;
+            end if;
             if nsck < 6 then
                 inword := inword(4 downto 0) & sdi;
                 if nsck = 5 then
@@ -203,14 +226,14 @@ begin
                 sdo <= transport 'X' after T_HDO;
                 sdo <= transport result(11 - nsck) after T_DDO;
             elsif nsck = 12 then
-                sdo <= transport 'X' after T_HDO;
+                sdo <= transport 'Z' after T_HDO;
                 active := pending;   -- the input word selects the next conversion
                 t_mux := now;
             end if;
         end if;
 
         -- SDI hold after SCK rising
-        if sdi'event and now - t_sck_rise < T_SDI then
+        if sdi'event and now - t_sck_rise < T_HD then
             err("SDI changed " & time'image(now - t_sck_rise) & " after SCK rising");
         end if;
     end process;

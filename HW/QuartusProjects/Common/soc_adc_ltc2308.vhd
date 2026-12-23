@@ -36,13 +36,17 @@
 -- After reset: done = 1, num = 0, empty buffer, last word 0.
 --
 -- LTC2308 frame (one per sample, clk = 50 MHz, default generics):
---   CONVST high CONVST_HIGH clocks (200 ns), then low; the rising edge starts the conversion.
+--   CONVST high CONVST_HIGH clocks (40 ns), then low; the rising edge starts the conversion.
+--   Datasheet: CONVST high >= 20 ns (tWHCONV), and for best performance CONVST returns low
+--   within 40 ns after the conversion starts; with CONVST low at the end of the conversion the
+--   part stays powered up (no nap) and puts the MSB on SDO.
 --   CONV_WAIT clocks (1.8 us) after the rising edge, the 12 SCK periods begin (SCK idles low,
 --   2 * SCK_HALF clocks per period, 12.5 MHz). SDI changes with SCK falling and is latched by the
 --   ADC on SCK rising; it carries the input word for the NEXT conversion in the first 6 periods,
 --   then 0. SDO bit b(11-j) is sampled (through a two-stage synchroniser) at the last clock of
 --   period j, one clock before the next SCK falling edge.
---   ACQ_WAIT + 1 clocks (340 ns) after the 12th SCK falling edge the next CONVST rises.
+--   ACQ_WAIT + 1 clocks (340 ns) after the 12th SCK falling edge the next CONVST rises
+--   (tHCONVST >= 20 ns; tACQ, 7th SCK rising to CONVST rising, = 780 ns >= 240 ns).
 --   Because the input word applies to the next conversion, a run of num samples takes num + 1
 --   frames; the first result of a run is not used. Frame = 155 clocks = 3.1 us; a run of 8
 --   samples takes about 28 us.
@@ -60,7 +64,7 @@ entity soc_adc_ltc2308 is
     generic (
         PAGE        : std_logic_vector(7 downto 0) := x"03";  -- addr(13 downto 6) of the block
         SCK_HALF    : positive := 2;     -- clocks per SCK half period, >= 2 (2: 12.5 MHz)
-        CONVST_HIGH : positive := 10;    -- clocks CONVST is high
+        CONVST_HIGH : positive := 2;     -- clocks CONVST is high (2: 40 ns, see above)
         CONV_WAIT   : positive := 90;    -- clocks from CONVST rising to the first SCK period
         ACQ_WAIT    : positive := 16     -- clocks after the 12th SCK falling edge, then 1 idle
     );
