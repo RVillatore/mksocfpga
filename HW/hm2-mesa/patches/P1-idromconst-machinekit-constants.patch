@@ -1,0 +1,38 @@
+P1: append the Machinekit IDROM constants to Mesa's IDROMConst.vhd (append-only).
+
+Adds FWIDTag/FWIDAddr/FWIDNumRegs/FWIDMPBitMask (firmware-ID module, read through the
+hostmot2_cfg wrapper mux), NANOADCTag/Addr/NumRegs/BitMask and CAPSENSETag/Addr/NumRegs/
+BitMask plus the CapSense pin constants, with the values of the legacy
+HW/hm2/config/IDROMConst.vhd. Mesa defines none of these names and uses no tag 0x84, 0x88
+or 0xF8 and no address page 0x03 or 0xF8, so the PIN files keep a single
+"use work.IDROMConst.all". Plan: plan/g4b-plan.md 1.2 K3, 3.3 P1 (decision O5).
+
+--- a/IDROMConst.vhd
++++ b/IDROMConst.vhd
+@@ -1291,5 +1291,26 @@
+ 	type ModuleIDType is array(0 to MaxModules-1) of ModuleRecord;
+ 
+ 
++	-- Machinekit (mksocfpga) additions, kept by patch P1 of HW/hm2-mesa (import-mesa.py).
++	-- Values as in the legacy HW/hm2/config/IDROMConst.vhd; no Mesa tag or address uses them.
++	constant NANOADCAddr : std_logic_vector(7 downto 0) := x"02";
++	constant NANOADCNumRegs : std_logic_vector(7 downto 0) := x"02";
++	constant NANOADCBitMask : std_logic_vector(31 downto 0) := x"00000000";
++	constant CAPSENSEAddr : std_logic_vector(7 downto 0) := x"03";
++	constant CAPSENSENumRegs : std_logic_vector(7 downto 0) := x"02";
++	constant CAPSENSEBitMask : std_logic_vector(31 downto 0) := x"00000000";
++	-- Firmware ID ProtoBuf Message : 2K Bytes at the end of the address space
++	constant FWIDAddr : std_logic_vector(7 downto 0) := x"F8";
++	constant FWIDNumRegs : std_logic_vector(7 downto 0) := x"01";
++	constant FWIDMPBitMask : std_logic_vector(31 downto 0) := x"00000000";
++	constant FWIDTag : std_logic_vector(7 downto 0) := x"F8";
++	constant NANOADCTag : std_logic_vector(7 downto 0) := x"84";
++	constant CAPSENSETag : std_logic_vector(7 downto 0) := x"88";
++		constant CapChargePin : std_logic_vector(7 downto 0) := x"81";
++		constant CapSensePin0 : std_logic_vector(7 downto 0) := x"02";
++		constant CapSensePin1 : std_logic_vector(7 downto 0) := x"03";
++		constant CapSensePin2 : std_logic_vector(7 downto 0) := x"04";
++		constant CapSensePin3 : std_logic_vector(7 downto 0) := x"05";
++
+ end package IDROMConst;
+ 

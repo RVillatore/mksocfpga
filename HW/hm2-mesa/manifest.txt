@@ -1,0 +1,132 @@
+# manifest.txt - Mesa files imported by import-mesa.py into upstream/ (flat names, zip root).
+#
+# Source: Mesa's hostmot2.zip, fetched by task G4b-1 (artifacts/mesa/hostmot2/2026-10-28/).
+# Mesa publishes no checksum; the SHA-256 below is trust-on-first-use (G4b-1, 2026-12-23).
+@url https://freeby.mesanet.com/software/parallel/hostmot2.zip
+@last-modified Wed, 28 Oct 2026 22:59:49 GMT
+@etag "61131f-65eee852a4b35"
+@sha256 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
+#
+# Top entity for the reachability report, and entities provided outside this tree:
+# SRL16E is the Altera shim HW/cv-megawizard/SRL16E.vhd (plan 3.3 L2).
+@top hostmot2
+@external-entity SRL16E
+#
+# Xilinx primitives Mesa uses in modules none of our layouts elaborate. They are declared
+# (SRLC32E as a local component in the module files, IBUFDS in local/unisim_stub.vhd) but
+# have no implementation here, so only analysis works: SRLC32E in bufferedspi2d.vhd (BSPI
+# with DPLL), dpainter.vhd, uartr8b.vhd, uartx8b.vhd; IBUFDS in simpledsad.vhd (DSAD).
+# A layout that needs one of these modules needs a shim in local/ first.
+@unbound-entity SRLC32E IBUFDS
+#
+# File set: the source list of Mesa's fivei25.xise without PIN_*, *card*, *.ucf, Top*.vhd
+# and fixicap.vhd (Xilinx ICAP), plan/g4b-plan.md 3.1. The full set is kept on purpose so
+# that entities used only in inactive generate branches are present (Quartus behaviour
+# unverified); IMPORT-REPORT.md lists the files not reachable from HostMot2.
+adpram.vhd
+b32qcondmac2ws.vhd
+binosc.vhd
+biss.vhd
+boutreg.vhd
+bufferedspi2d.vhd
+bufferedspi.vhd
+CountPinsInRange.vhd
+cpdrive.vhd
+d8o8sqwsb.vhd
+d8o8sqws.vhd
+d8o8sqw.vhd
+daqfifo16.vhd
+decodedstrobe2.vhd
+decodedstrobe.vhd
+dpainter.vhd
+dpram.vhd
+dpwmpdmgenh.vhd
+drqlogic.vhd
+fanucabs.vhd
+GetModuleHint.vhd
+hmtimers.vhd
+hostmot2.vhd
+hostmotid.vhd
+ibound.vhd
+IDROMConst.vhd
+idrom.vhd
+inmuxm.vhd
+inm.vhd
+InputPinsPerModule.vhd
+irqlogics.vhd
+kubstepgenzd.vhd
+kubstepgenzid.vhd
+kubstepgenzi.vhd
+kubstepgenz.vhd
+log2.vhd
+MaxInputPinsPerModule.vhd
+MaxIOPinsPerModule.vhd
+MaxOutputPinsPerModule.vhd
+MaxPinsPerModule.vhd
+ModuleExists.vhd
+ModuleVersion.vhd
+NumberOfModules.vhd
+oneofndecode.vhd
+oneshot.vhd
+outm.vhd
+OutputInteg.vhd
+OutputPinsPerModule.vhd
+parity.vhd
+periodm.vhd
+PinAndChanExists.vhd
+PinExists.vhd
+pktuartrv2.vhd
+pktuartrv3.vhd
+pktuartr.vhd
+pktuartxv2.vhd
+pktuartxv3.vhd
+pktuartx.vhd
+pwmpdmgenh.vhd
+pwmrefh.vhd
+qcounterated.vhd
+qcounterateskd.vhd
+qcounteratesk.vhd
+qcounterate.vhd
+qcountersfd.vhd
+qcountersfpd.vhd
+qcountersfp.vhd
+qcountersf.vhd
+rcpwmgen.vhd
+rcpwmrate.vhd
+resolverdaq2.vhd
+resolver.vhd
+resrom.vhd
+scalercounter.vhd
+scalertimer.vhd
+simpledsad.vhd
+simplespi8x.vhd
+simplespix.vhd
+simplessi.vhd
+sine16.vhd
+srl16delay.vhd
+sserialwab.vhd
+sserialwa.vhd
+sslbpbromslow.vhd
+sslbpbrom.vhd
+sslbpram.vhd
+syncwavegen.vhd
+threephasepwm.vhd
+timestampd.vhd
+timestamp.vhd
+twiddle.vhd
+twidrom.vhd
+uartr8b.vhd
+uartr8.vhd
+uartr.vhd
+uartx8b.vhd
+uartx8.vhd
+uartx.vhd
+ubrategend.vhd
+ubrategen.vhd
+watchdog.vhd
+wavegen.vhd
+waveram.vhd
+wordpr.vhd
+wordrb.vhd
+xfrmrout.vhd
+xy2mod.vhd

@@ -1,0 +1,5 @@
+# Patches applied by import-mesa.py to the files of upstream/, in this order.
+# Paths in the patches are flat upstream names (a/<file>, b/<file>).
+# Fallback rule (DECISIONS 2026-12-23, O3): more than about 5 hunks in total -> one-off import.
+P1-idromconst-machinekit-constants.patch
+P2-hmtimers-prescale-zero-reload.patch
