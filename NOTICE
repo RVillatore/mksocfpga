@@ -108,7 +108,8 @@ The list is from a header scan of the zip's top-level .vhd files (first 80
 lines, no "disjunctive" text). The older copy in HW/hm2/ has the same kind of
 files without header: b32qcondmac.vhd, drqlogic.vhd, resroms.vhd, resrom.vhd,
 serialhm2.vhd, sslbpram.vhd, sslbprom.vhd, twidrom.vhd. The same applies to
-them (assumed Mesa dual licence, decision O2).
+them (assumed Mesa dual licence; the maintainer decided on 2026-12-23
+that O2 applies to these 8 files too).
 
 HW/hm2/idrom_tools.vhd has no header and is not in Mesa's current zip. It
 arrived in commit 5a61adf ("apply changes from work branch"). Its origin is
@@ -153,7 +154,7 @@ file has one set of terms.
 These carry the Altera Program License Subscription Agreement text (or an
 equivalent notice), (C) Altera Corporation, 1991-2016. Their use is restricted
 by those agreements, for example to programming Altera/Intel devices. They are
-not GPL or BSD:
+not GPL or BSD. Accepted as stated (maintainer, 2026-12-23):
 
   HW/cv-ip/ADC_LTC2308_FIFO/adc_data_fifo.v
   HW/cv-ip/altsource_probe/hps_reset.v, hps_reset_bb.v
@@ -184,9 +185,9 @@ projects carry Terasic's permission text, quoted from the headers:
 
 (I2C_Controller.v has the same sentence with "Altrea" for "Altera".)
 These terms are not GPL-compatible as written. Keep that in mind
-before publishing bitfiles or redistributing these files. This was not
-settled by decision O1/O2 and is listed as an open question in the report of
-task G4b-7.
+before publishing bitfiles or redistributing these files. Decided by the
+maintainer 2026-12-23: the files are kept with the terms quoted above, and
+an own DE10-Nano top level is planned before milestone M4 (task TOP-1).
 
 5. Others
 ---------
@@ -197,7 +198,9 @@ task G4b-7.
                                           of the GNU General Public License
                                           version 2"), based on the Linux
                                           uio_pdrv_genirq driver. Not "or
-                                          later".
+                                          later". Accepted as an
+                                          exception (maintainer,
+                                          2026-12-23).
   HW/cv-megawizard/SRL16E.vhd,
   HW/cv-ip/hm2reg_io/hm2reg_io.v          no header; written for
                                           Machinekit's mksocfpga; licence not
@@ -225,9 +228,9 @@ Examples: HW/firmware-tag/*.py, the build.sh scripts under HW/QuartusProjects,
 build.quartus.sh, build.vivado.sh, SW/MK (apart from the GPL-2 driver above),
 the Vivado and zynq-ip trees. Upstream mksocfpga had no top-level licence, so
 no licence is stated for them. They are not covered by LICENSE rule 1.
-Our changes to such a file (for example to a build.sh): no decision exists.
-Proposal: treat the changed lines as GPL-2.0-or-later, as for our own files.
-Open question for the maintainer; not confirmed.
+Our changes to such a file (for example to a build.sh) are GPL-2.0-or-later
+(decided by the maintainer 2026-12-23). Copyright of our changes: Copyright (C)
+2026 MeLLo and contributors.
 
 6. The legacy HW/hm2 tree
 -------------------------
