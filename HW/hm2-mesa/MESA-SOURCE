@@ -5,7 +5,7 @@ last-modified: Wed, 28 Oct 2026 22:59:49 GMT
 etag: "61131f-65eee852a4b35"
 zip-sha256: 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
 zip-size: 6361887
-input-key: 97444287ca05b938e33b4c8d82ab9155dff07bb6738018a0f4dd9fba9ee006f1
+input-key: d9bd7af02abdb4b1e59a6f3ebb73f97b7ea36fe236bbfe689df756e133c1713a
 manifest-sha256: 5d91d89b2d16c3e48d25b13dc2755b3b82083ae5ee06c30a776cdbb5a04ee5db
 patch: a45bdca716dc6ba9981d3b6b550778869f89d2ac0ff778ca1df5cda0d447171f P1-idromconst-machinekit-constants.patch
 patch: 7c016175448b53a15becdb6c1ea0620fb992a0eeca36b97f81b00513658fb48f P2-hmtimers-prescale-zero-reload.patch
