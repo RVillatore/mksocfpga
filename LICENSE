@@ -34,7 +34,11 @@ and the files that need a note.
    terms. They are not covered by the GPL grant above. NOTICE lists them.
 
 4. Machinekit-origin files without a header have no stated licence and are
-   not covered by rule 1 (NOTICE 5.1).
+   not covered by rule 1 (NOTICE 5.1). Our changes to such a file are
+   GPL-2.0-or-later (decided by the maintainer 2026-12-23).
+
+Copyright of the fork's own files and changes: Copyright (C) 2026 MeLLo and
+contributors.
 
 5. HW/machinetalk-protobuf/ is under the MIT licence
    (HW/machinetalk-protobuf/LICENSE).
