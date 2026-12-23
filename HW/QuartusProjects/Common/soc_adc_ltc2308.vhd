@@ -63,6 +63,7 @@ use ieee.numeric_std.all;
 entity soc_adc_ltc2308 is
     generic (
         PAGE        : std_logic_vector(7 downto 0) := x"03";  -- addr(13 downto 6) of the block
+        CLK_HZ      : positive := 50_000_000;  -- frequency of clk; only for the timing asserts
         SCK_HALF    : positive := 2;     -- clocks per SCK half period, >= 2 (2: 12.5 MHz)
         CONVST_HIGH : positive := 2;     -- clocks CONVST is high (2: 40 ns, see above)
         CONV_WAIT   : positive := 90;    -- clocks from CONVST rising to the first SCK period
@@ -70,7 +71,7 @@ entity soc_adc_ltc2308 is
     );
     port (
         clk        : in  std_logic;                      -- FPGA_CLK1_50, the hm2reg bus clock
-        reset_n    : in  std_logic;                      -- low = reset; release synchronised here
+        reset_n    : in  std_logic;                      -- low = reset (see reset_sync)
         -- hm2reg bus
         addr       : in  std_logic_vector(13 downto 0);  -- word address
         rd         : in  std_logic;
@@ -89,6 +90,9 @@ end entity soc_adc_ltc2308;
 architecture rtl of soc_adc_ltc2308 is
 
     constant DEPTH : natural := 8;
+    constant CLK_PS : positive := 1_000_000_000 / (CLK_HZ / 1000);   -- clock period, ps
+    -- clocks per frame: 1 idle + CONV_WAIT + 12 SCK periods + ACQ_WAIT
+    constant FRAME_CLKS : positive := 1 + CONV_WAIT + 24 * SCK_HALF + ACQ_WAIT;
 
     type word_array is array (0 to DEPTH - 1) of std_logic_vector(14 downto 0);  -- tag & code
     type engine_t is (E_IDLE, E_CNV, E_XFER, E_ACQ);
@@ -137,6 +141,9 @@ architecture rtl of soc_adc_ltc2308 is
 
     -- sample buffer and last word
     signal buf        : word_array := (others => (others => '0'));
+    -- 8 x 15 bits: keep it in registers (no MLAB inference with a power-up value)
+    attribute ramstyle : string;
+    attribute ramstyle of buf : signal is "logic";
     signal wr_ptr     : unsigned(2 downto 0) := (others => '0');
     signal rd_ptr     : unsigned(2 downto 0) := (others => '0');
     signal count      : unsigned(3 downto 0) := (others => '0');
@@ -170,13 +177,37 @@ begin
     assert ACQ_WAIT >= 4
         report "soc_adc_ltc2308: ACQ_WAIT must be >= 4" severity failure;
 
+    -- clock counts against the LTC2308 datasheet (rev C, Timing Characteristics), in ps
+    assert CONVST_HIGH * CLK_PS >= 20_000
+        report "soc_adc_ltc2308: CONVST high < tWHCONV 20 ns" severity failure;
+    assert CONVST_HIGH * CLK_PS <= 40_000
+        report "soc_adc_ltc2308: CONVST high > 40 ns (datasheet: back low within 40 ns for best performance)"
+        severity warning;
+    assert CONV_WAIT * CLK_PS >= 1_600_000
+        report "soc_adc_ltc2308: CONV_WAIT < tCONV max 1.6 us" severity failure;
+    assert (11 * SCK_HALF + ACQ_WAIT + 1) * CLK_PS >= 240_000
+        report "soc_adc_ltc2308: tACQ (7th SCK rising to CONVST rising) < 240 ns" severity failure;
+    assert (ACQ_WAIT + 1) * CLK_PS >= 20_000
+        report "soc_adc_ltc2308: tHCONVST < 20 ns" severity failure;
+    assert 2 * SCK_HALF * CLK_PS >= 25_000 and SCK_HALF * CLK_PS >= 10_000
+        report "soc_adc_ltc2308: SCK > 40 MHz or SCK high/low < 10 ns" severity failure;
+    assert (2 * SCK_HALF - 1) * CLK_PS >= 32_500
+        report "soc_adc_ltc2308: SDO sample point < tdDO 12.5 ns + 20 ns I/O allowance after SCK falling"
+        severity failure;
+    assert FRAME_CLKS * CLK_PS >= 2_000_000
+        report "soc_adc_ltc2308: frame < tCYC 2 us" severity failure;
+    assert (FRAME_CLKS - CONVST_HIGH) * CLK_PS >= 410_000
+        report "soc_adc_ltc2308: CONVST low < tWLCONVST 410 ns" severity failure;
+
     dout       <= dout_r;
     sel        <= sel_r;
     adc_convst <= convst_r;
     adc_sck    <= sck_r;
     adc_sdi    <= sdi_r;
 
-    -- asynchronous assert, synchronous release
+    -- reset_n low clears the synchroniser at once (asynchronous); the rest of the block, and so
+    -- the ADC pins, take their reset values (all low) at the next clock edge, <= 1 clock later.
+    -- Release is synchronous (2 clocks).
     reset_sync : process (clk, reset_n)
     begin
         if reset_n = '0' then
