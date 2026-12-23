@@ -1,0 +1,2 @@
+# Mesa files are kept byte-for-byte (mixed CRLF/LF); MESA-SOURCE records their SHA-256.
+upstream/** -text
