@@ -176,10 +176,9 @@ HW/cv-ip/edge_detect/altera_edge_detector.v has no header.
 4. Terasic files
 ----------------
 
-HW/QuartusProjects/Common/I2C_Controller.v (C 2005),
-HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/DE10_Nano_SoC_FB_DB25.vhd (C 2014),
-and the same-origin top levels of the DE0-Nano, DE10-Nano Cramps and DE1-SoC
-projects carry Terasic's permission text, quoted from the headers:
+HW/QuartusProjects/Common/I2C_Controller.v (C 2005) and the same-origin top
+levels of the DE0-Nano, DE10-Nano Cramps and DE1-SoC projects carry Terasic's
+permission text, quoted from the headers:
 
   "Terasic grants permission to use and modify this code for use in synthesis
   for all Terasic Development Boards and Altera Development Kits made by
@@ -189,8 +188,36 @@ projects carry Terasic's permission text, quoted from the headers:
 (I2C_Controller.v has the same sentence with "Altrea" for "Altera".)
 These terms are not GPL-compatible as written. Keep that in mind
 before publishing bitfiles or redistributing these files. Decided by the
-maintainer 2026-12-23: the files are kept with the terms quoted above, and
-an own DE10-Nano top level is planned before milestone M4 (task TOP-1).
+maintainer 2026-12-23: the files are kept with the terms quoted above, no new
+use of I2C_Controller.v, and an own DE10-Nano top level replaces the
+Terasic-derived one (task TOP-1).
+
+The DE10-Nano top level HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/
+DE10_Nano_SoC_FB_DB25.vhd was rewritten by this fork on 2026-12-23 (task
+TOP-1) and is now GPL-2.0-or-later, Copyright (C) 2026 MeLLo and contributors
+(see its header). It replaces the file that carried Terasic's 2014 header.
+Same entity, ports and connections; it was written from the qsf pin
+assignments, the soc_system component, the HostMot2_cfg entity and
+HW/cv-ip/cv_ip_pkg.vhd. The old file was read for the HPS port directions
+and signal names, the wiring between these blocks, the reset-pulse and
+debounce generics, the heartbeat period and the GPIO-to-HostMot2 I/O order of
+the DB25 daughterboard; no text was copied. The "-- GPIO_x -- DB25-Pn" group
+lines and the "-- PIN n" comments of the 68 HostMot2 I/O associations keep
+the form of the old file because tools parse them; they state wiring facts
+(GPIO bit to DB25 pin), not Terasic text.
+
+Still in the DE10-Nano build (task TOP-1 did not change it): the top level
+instantiates I2C_HDMI_Config (HW/QuartusProjects/Common/I2C_HDMI_Config.v,
+listed with I2C_Controller.v and I2C_WRITE_WDATA.v in
+HW/QuartusProjects/Common/hdmi_config.qip); I2C_HDMI_Config instantiates the
+Terasic I2C_Controller, which instantiates I2C_WRITE_WDATA (all three appear in
+the synthesis hierarchy of the build). So a DE10-Nano bitfile still contains
+code under the Terasic terms above. I2C_HDMI_Config.v and I2C_WRITE_WDATA.v
+have no header and state no licence. All three were added in 2017 with the
+DE10-Nano Cramps project (commit 19fa40d) and copied into this project by
+commit a0e84a8 (2018), whose message names the Terasic DE10-Nano System CD
+demonstration (Demonstrations/SoC_FPGA/DE10_NANO_SoC_FB) as the source of
+the project files; commit 14e97dd moved them to HW/QuartusProjects/Common.
 
 5. Others
 ---------
