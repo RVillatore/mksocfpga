@@ -22,11 +22,18 @@
 --   unipolar awake is an error; channel decode per Table 1 (p.11). Every conversion is logged
 --   (channel, code) so the checker knows which code each word must carry.
 -- - A bus master with hm2reg_io timing: address 2 clocks before the strobe; read strobe 3
---   clocks, the read value is the block output in the 3rd clock, and it must not change in
---   clocks 2..3; write strobe 1 clock, one clock after slave_write, address held.
+--   clocks, the read value is the block output in read clock 2 (hm2reg_io registers it there);
+--   a data word must not change in clocks 2..3 (a status word may: done can rise); write strobe
+--   1 clock, one clock after slave_write, address held. Burst reads with rd low for only 1 or 2
+--   clocks between reads.
 -- - Driver sequences: power-up status, probe (num echo), kick (0x100, 0x101), poll done,
 --   9 data reads routed by tag, 20 back-to-back runs, fixed channel, restart during a run,
---   start without an edge, num = 0, num > 8, teardown write 0, other pages read 0 with sel 0.
+--   start without an edge, num = 0, num > 8 (12, 16), teardown write 0, other pages read 0 with
+--   sel 0, writes and reads to other pages change nothing, aliased addresses in the page, data
+--   reads during a run (no sample lost or repeated), and a restart sweep: the second start edge
+--   at every clock over two frames of the first run and around its end, each run checked against
+--   the conversion log (no old-run sample, no wrong tag), with coverage counters for the two
+--   same-clock races (start edge as the engine starts a frame / as the last sample is stored).
 -- Prints "ADC2A_TB PASS" or "ADC2A_TB FAIL <n>".
 
 library ieee;
@@ -74,13 +81,21 @@ architecture sim of soc_adc_ltc2308_tb is
     signal sdo     : std_logic := 'X';
 
     -- conversion log of the model
-    type int_array is array (0 to 4095) of integer;
+    type int_array is array (0 to 32767) of integer;
     signal hist_ch   : int_array := (others => -1);
     signal hist_code : int_array := (others => -1);
     signal conv_n    : natural := 0;
     signal last_code : int_array := (others => -1);   -- index = channel 0..7
     signal model_err : natural := 0;
     signal pin_err   : natural := 0;
+    -- restart sweep coverage
+    signal sweep_on   : boolean := false;
+    signal second_edge : boolean := false;  -- the write in progress is the sweep's second edge
+    signal sweep_d    : integer := 0;       -- d, plus 1000 in the end-of-run pass
+    signal cov_fs     : natural := 0;   -- start edge in the clock CONVST rises (engine leaves idle)
+    signal cov_before : natural := 0;   -- start edge while the old run is not done
+    signal cov_after  : natural := 0;   -- start edge after the old run is done
+    signal cov_race_d : integer := -1;  -- sweep index of the last edge before the old run's done
 
     signal tb_done   : boolean := false;
     signal relax     : boolean := false;   -- reset test: a cut frame is a note, not an error
@@ -299,11 +314,11 @@ begin
             rd <= '1';
             wait until rising_edge(clk);   -- end of read clock 1
             wait until rising_edge(clk);   -- end of read clock 2
-            c2 := dout;
+            c2 := dout;                    -- what hm2reg_io captures
             wait until rising_edge(clk);   -- end of read clock 3
-            d := dout;
-            if c2 /= dout then
-                fail("read data changed inside the read window at " & time'image(now));
+            d := c2;
+            if a mod 2 = 1 and c2 /= dout then
+                fail("data word changed inside the read window at " & time'image(now));
             end if;
             rd <= '0';
             idle(2);                 -- hold
@@ -351,7 +366,8 @@ begin
         -- read nreads words; word i (i < nsamp) must be tag ch(i), code hist(n0 + 1 + i); the
         -- reads after the last sample repeat the last word
         procedure read_run(name : string; nsamp, nreads : natural; first : natural;
-                           auto : boolean; fixed_ch : natural; by_last : boolean) is
+                           auto : boolean; fixed_ch : natural; by_last : boolean;
+                           ra : natural := A_DATA; verbose : boolean := true) is
             variable w   : std_logic_vector(31 downto 0);
             variable ech : integer;
             variable ecode : integer;
@@ -359,7 +375,7 @@ begin
             variable prev : std_logic_vector(31 downto 0) := (others => '0');
         begin
             for i in 0 to nreads - 1 loop
-                bus_read(A_DATA, w);
+                bus_read(ra, w);
                 if i < nsamp then
                     if auto then ech := i mod 8; else ech := fixed_ch; end if;
                     if by_last then
@@ -387,10 +403,55 @@ begin
                     end if;
                 end if;
             end loop;
+            if verbose or not ok then
+                check(ok, name);
+            end if;
+        end procedure;
+
+        -- n data reads at the same address with rd low for only gap clocks between them;
+        -- word i must be sample i of the run just done (conversion log from first)
+        procedure burst(name : string; gap, n : natural; first : natural) is
+            variable w, prev : std_logic_vector(31 downto 0) := (others => '0');
+            variable ok : boolean := true;
+        begin
+            wait until rising_edge(clk);
+            addr <= std_logic_vector(to_unsigned(A_DATA, 14));
+            idle(2);
+            for i in 0 to n - 1 loop
+                rd <= '1';
+                wait until rising_edge(clk);
+                wait until rising_edge(clk);
+                w := dout;
+                wait until rising_edge(clk);
+                if w /= dout then
+                    ok := false;
+                    fail(name & ": data word changed inside the read window");
+                end if;
+                rd <= '0';
+                idle(gap);
+                if i < 8 then
+                    if not wok(w) or wtag(w) /= i or wcode(w) /= hist_code(first + i) then
+                        ok := false;
+                        fail(name & ": read " & integer'image(i) & " = 0x" & to_hstring(w));
+                    end if;
+                    prev := w;
+                elsif w /= prev then
+                    ok := false;
+                    fail(name & ": extra read " & integer'image(i) & " = 0x" & to_hstring(w));
+                end if;
+            end loop;
+            idle(2);
+            addr <= std_logic_vector(to_unsigned(A_OTHER, 14));
             check(ok, name);
         end procedure;
 
         variable took : time;
+        variable got  : int_array;
+        variable ngot : natural;
+        variable prevw : std_logic_vector(31 downto 0);
+        variable okv  : boolean;
+        variable s0   : std_logic_vector(31 downto 0);
+        variable f0   : natural;
         variable tmax : time := 0 ns;
     begin
         reset_n <= '0';
@@ -497,12 +558,20 @@ begin
         check(conv_n = n0 + 13, "num12-13-conversions", integer'image(conv_n - n0));
         read_run("num12", 8, 10, n0 + 1, true, 0, false);
 
+        -- num = 16: 17 frames, the first 8 samples stored, reads past them repeat sample 7
+        n0 := conv_n;
+        kick(16, x"00000100");
+        wait_done("num16", 200 us, took);
+        check(conv_n = n0 + 17, "num16-17-conversions", integer'image(conv_n - n0));
+        read_run("num16", 8, 12, n0 + 1, true, 0, false);
+        bus_write(A_DATA, x"00000008");
+
         -- teardown write 0: nothing starts, status keeps num, done stays
         n0 := conv_n;
         bus_write(A_CTRL, x"00000000");
         wait for 10 us;
         bus_read(A_CTRL, v);
-        check(v = x"000C0001" and conv_n = n0, "teardown", "0x" & to_hstring(v));
+        check(v = x"00080001" and conv_n = n0, "teardown", "0x" & to_hstring(v));
 
         -- after teardown the driver can load again: probe, kick, run
         bus_write(A_DATA, x"00000008");
@@ -531,6 +600,130 @@ begin
         read_run("after-reset-run", 8, 9, 0, true, 0, true);
         relax <= false;
 
+        -- burst reads with the minimal gap (rd low 1 clock, then 2 clocks)
+        for gap in 1 to 2 loop
+            n0 := conv_n;
+            kick(8, x"00000100");
+            wait_done("burst", 100 us, took);
+            burst("burst-gap-" & integer'image(gap), gap, 10, n0 + 1);
+        end loop;
+
+        -- writes and reads to other pages change nothing (no kick, no pop, num kept)
+        n0 := conv_n;
+        kick(8, x"00000100");
+        wait_done("other-pages", 100 us, took);
+        f0 := n0 + 1;
+        bus_read(A_DATA, w);
+        bus_read(A_DATA, v);
+        check(wok(w) and wtag(w) = 0 and wtag(v) = 1, "other-pages-first-2");
+        bus_read(A_CTRL, s0);
+        okv := true;
+        for pg in 0 to 255 loop
+            if pg /= 3 and (pg < 8 or pg mod 37 = 0 or pg = 255) then
+                bus_write(pg * 64 + 1, x"00000005");
+                bus_write(pg * 64, x"00000100");
+                bus_write(pg * 64, x"00000101");
+                bus_write(pg * 64 + 63, x"00000101");
+                bus_read(pg * 64 + 1, v);
+                if v /= x"00000000" then okv := false; end if;
+                bus_read(pg * 64 + 33, v);
+                if v /= x"00000000" then okv := false; end if;
+            end if;
+        end loop;
+        bus_read(A_CTRL, v);
+        check(okv and v = s0 and conv_n = n0 + 9, "other-pages-no-effect",
+              "status 0x" & to_hstring(v) & " was 0x" & to_hstring(s0));
+        okv := true;
+        for i in 2 to 8 loop
+            bus_read(A_DATA, w);
+            if i <= 7 and (wtag(w) /= i or wcode(w) /= hist_code(f0 + i)) then okv := false; end if;
+            if i = 8 and (wtag(w) /= 7 or wcode(w) /= hist_code(f0 + 7)) then okv := false; end if;
+        end loop;
+        check(okv, "other-pages-no-pop");
+
+        -- aliased addresses: addr(5 downto 1) is not decoded, the page holds 32 copies of the pair
+        bus_write(16#00FF#, x"00000005");                  -- num through a data alias
+        bus_read(16#00FE#, v);                             -- status through a control alias
+        check(v = x"00050001", "alias-num-status", "0x" & to_hstring(v));
+        n0 := conv_n;
+        bus_write(16#00C3#, x"00000008");
+        bus_write(16#00E2#, x"00000100");
+        bus_write(16#00DC#, x"00000101");
+        wait_done("alias", 100 us, took);
+        check(conv_n = n0 + 9, "alias-kick", integer'image(conv_n - n0));
+        read_run("alias-reads", 8, 9, n0 + 1, true, 0, false, 16#00E5#);
+
+        -- data reads during a run: every sample exactly once, in order, then the last repeats
+        bus_read(A_DATA, prevw);                          -- buffer empty: the last word, no pop
+        n0 := conv_n;
+        kick(8, x"00000100");
+        ngot := 0;
+        okv := true;
+        loop
+            bus_read(A_DATA, w);
+            if not wok(w) then okv := false; end if;
+            if wok(w) and ((ngot = 0 and w /= prevw) or (ngot > 0 and w /= std_logic_vector(to_unsigned(got(ngot - 1), 32)))) then
+                got(ngot) := to_integer(unsigned(w));
+                ngot := ngot + 1;
+            end if;
+            bus_read(A_CTRL, v);
+            exit when v(0) = '1' or ngot > 8;
+            wait for 1.3 us;
+        end loop;
+        for i in 1 to 9 loop
+            bus_read(A_DATA, w);
+            if not wok(w) then okv := false; end if;
+            if wok(w) and ((ngot = 0 and w /= prevw) or (ngot > 0 and w /= std_logic_vector(to_unsigned(got(ngot - 1), 32)))) then
+                got(ngot) := to_integer(unsigned(w));
+                ngot := ngot + 1;
+            end if;
+        end loop;
+        if ngot /= 8 then
+            okv := false;
+        else
+            for i in 0 to 7 loop
+                w := std_logic_vector(to_unsigned(got(i), 32));
+                if wtag(w) /= i or wcode(w) /= hist_code(n0 + 1 + i) then okv := false; end if;
+            end loop;
+        end if;
+        check(okv, "reads-during-run", integer'image(ngot) & " distinct words");
+
+        -- M1: restart sweep. First run started, start written back to 0 (no abort), then the
+        -- second start edge d clocks later: d over two frames of the first run, then around its
+        -- end. Each second run is checked against the conversion log: its 8 samples are the last
+        -- 8 conversions, channels 0..7 (no old-run sample, no wrong tag).
+        f0 := fails;
+        sweep_on <= true;
+        for pass in 0 to 1 loop
+            for dd in 0 to 2 * 155 + 4 loop
+                if pass = 0 or dd <= 70 then
+                    kick(8, x"00000100");
+                    bus_write(A_CTRL, x"00000100");
+                    if pass = 0 then idle(dd); else idle(1355 + dd); end if;
+                    n0 := conv_n;
+                    sweep_d <= dd + 1000 * pass;
+                    second_edge <= true;
+                    bus_write(A_CTRL, x"00000101");
+                    second_edge <= false;
+                    wait_done("sweep", 100 us, took);
+                    if conv_n - n0 > 11 then
+                        fail("sweep d=" & integer'image(dd) & ": " & integer'image(conv_n - n0) & " conversions");
+                    end if;
+                    read_run("sweep-" & integer'image(pass) & "-" & integer'image(dd), 8, 9, conv_n - 8,
+                             true, 0, false, A_DATA, false);
+                end if;
+            end loop;
+        end loop;
+        sweep_on <= false;
+        wait until rising_edge(clk);
+        report "sweep coverage: start edge as a frame starts " & integer'image(cov_fs)
+               & ", with the old run not done " & integer'image(cov_before)
+               & ", after it was done " & integer'image(cov_after)
+               & ", last clock before done " & integer'image(cov_race_d);
+        check(fails = f0, "restart-sweep-all-clocks", integer'image(fails - f0) & " failures");
+        check(cov_fs >= 2, "sweep-covers-frame-start-race", integer'image(cov_fs));
+        check(cov_before > 0 and cov_after > 0, "sweep-covers-end-of-run-race");
+
         check(model_err = 0, "model-timing-checks", integer'image(model_err) & " model errors");
         check(pin_err = 0, "pins-low-in-reset-and-defined", integer'image(pin_err) & " pin errors");
 
@@ -542,6 +735,28 @@ begin
         tb_done <= true;
         wait for 100 ns;
         finish;
+    end process;
+
+    -- coverage of the restart sweep: classify each second start edge
+    cov : process
+        alias dut_done is <<signal .soc_adc_ltc2308_tb.dut.done : std_logic>>;
+    begin
+        wait until rising_edge(clk);
+        if sweep_on and wr = '1' and addr = std_logic_vector(to_unsigned(A_CTRL, 14)) and din(0) = '1'
+           and second_edge then
+            if dut_done = '1' then
+                cov_after <= cov_after + 1;
+            else
+                cov_before <= cov_before + 1;
+                if sweep_d >= 1000 then
+                    cov_race_d <= sweep_d - 1000;
+                end if;
+            end if;
+            wait for 1 ns;
+            if convst = '1' and convst'last_event <= 1 ns then
+                cov_fs <= cov_fs + 1;
+            end if;
+        end if;
     end process;
 
     -- CONVST and SCK idle low during reset and from the first clock on (no nap at power-up)
@@ -566,7 +781,7 @@ begin
 
     watchdog : process
     begin
-        wait for 20 ms;
+        wait for 200 ms;
         report "ADC2A_TB FAIL watchdog" severity failure;
     end process;
 
