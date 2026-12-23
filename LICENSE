@@ -32,6 +32,14 @@ and the files that need a note.
 
 3. Files from Altera/Intel, Terasic and other third parties keep their own
    terms. They are not covered by the GPL grant above. NOTICE lists them.
+   The DE10-Nano top level (HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/
+   DE10_Nano_SoC_FB_DB25.vhd) is no longer one of them: the fork replaced the
+   Terasic-derived file with its own, GPL-2.0-or-later (header in the file,
+   NOTICE 4). The DE10_Nano_SoC_FB_DB25 project no longer uses the Terasic
+   I2C files of the HDMI setup either: a bitfile built from the
+   DE10_Nano_SoC_FB_DB25 project contains no Terasic HDL. The DE10-Nano
+   Cramps project (DE10_Nano_FB_Cramps) is unchanged: Terasic top level, uses
+   the I2C files (NOTICE 4).
 
 4. Machinekit-origin files without a header have no stated licence and are
    not covered by rule 1 (NOTICE 5.1). Our changes to such a file are
