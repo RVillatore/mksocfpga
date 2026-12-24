@@ -177,6 +177,12 @@ begin
 			if (pwmstaged and (cyclestart or (not doublebuf)) and (not dbload)) = '1' then
 				dbload <= '1';
 			end if;
+			-- P5: a direct (not double buffered) load cancels an older staged value and its
+			-- pending dbload, so a staged value can never overwrite a newer direct load
+			if (oldloadpwmreq and olderloadpwmreq and (not loadpwmack) and (not doublebuf)) = '1' then
+				pwmstaged <= '0';
+				dbload <= '0';
+			end if;
 			olddbload <= dbload;
 			oldloadpwmreq <= loadpwmreq;
 
