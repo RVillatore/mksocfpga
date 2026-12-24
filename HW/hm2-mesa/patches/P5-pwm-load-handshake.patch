@@ -8,8 +8,8 @@ the load) changes the pre-register under the capturing edge (bits of the old and
 mix) and its own request is lost to the asynchronous clear (the new value is not loaded until the
 next write). With a double-buffered PWM value the load waits for the PWM cycle start, so under
 LinuxCNC (one value write per servo period, double buffering in the PWM modes) the window is hit
-when the PWM period is about the servo period or longer. Analysis and simulation: task PWM-1
-(logs/runs/PWM-1/analysis.md of the DE10-Nano LinuxCNC project).
+when the PWM period is about the servo period or longer. Found and simulated in task PWM-1 of the
+DE10-Nano LinuxCNC project; the testbench is HW/hm2-mesa/sim/pwm-cdc/.
 
 Change, per register:
 - clk side: the request is cleared by a synchronised acknowledge instead of the asynchronous
@@ -19,13 +19,20 @@ Change, per register:
 - hclk side: the load (old and older and not ack) sets the acknowledge, which is held until the
   synchronised request is gone. A double-buffered PWM value is taken into stgpwmval (stgdir,
   stgditherval) at once and loaded into pwmval at the cycle start, 2 hclk periods after it as
-  before (dbload, olddbload replace the gated oldloadpwmreq).
-Unchanged: register map, IDROM, the clk edge of a write and the hclk edge of the load of a single
-write (non-double-buffered: 2 hclk edges after the request is seen; double-buffered: 2 hclk edges
-after the cycle start). A double-buffered write must now reach the hclk side 2 hclk periods
-before a cycle start to be used at that cycle start (the write itself is asynchronous to the PWM
-cycle). A write that follows another one to the same register within about 7 bus cycles is sent
-after the first transfer (one more handshake, about 100 to 200 ns).
+  before (dbload, olddbload replace the gated oldloadpwmreq). A value loaded directly (mode
+  without double buffering) cancels a staged value and its pending dbload, so an older staged
+  value never overwrites a newer direct one (mode switched from double-buffered to not
+  double-buffered between two value writes; any clk/hclk ratio).
+Unchanged: register map, IDROM, the clk edge of a write, and the hclk edge at which a single,
+isolated write is loaded: not double-buffered, 2 hclk edges after the first hclk edge that sees
+the request; double-buffered, 2 hclk edges after the PWM cycle start that takes it. Changed for a
+double-buffered write close to a cycle start: to be taken by a cycle start, the request must be
+seen by an hclk edge at least 3 hclk periods before it (it is staged 2 edges after that edge);
+the original took a request seen at the cycle-start edge itself. A write that arrives later
+(at 133.33 MHz: within about 22.5 ns before the cycle start) is used at the next cycle start, one
+PWM period later. The write is asynchronous to the PWM cycle either way. A write that follows
+another one to the same register while its transfer is in progress (at 50/133.33 MHz within
+about 7 bus cycles) is sent after that transfer (one more handshake, about 100 to 200 ns).
 Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate commit).
 
 --- a/pwmrefh.vhd
@@ -155,7 +162,7 @@ Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate com
  
  begin
  	apwmgen: process  (clk,hclk,refcount,ibus,loadpwmval,pwmval,pwm,
-@@ -125,20 +142,43 @@
+@@ -125,20 +142,49 @@
  			if pdmrate = '1' then
  				pdmaccum <= ('0'&pdmaccum(refwidth-2 downto 0)) + ('0'&pwmval);
  			end if;	
@@ -201,12 +208,18 @@ Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate com
 +			if (pwmstaged and (cyclestart or (not doublebuf)) and (not dbload)) = '1' then
 +				dbload <= '1';
  			end if;
++			-- P5: a direct (not double buffered) load cancels an older staged value and its
++			-- pending dbload, so a staged value can never overwrite a newer direct load
++			if (oldloadpwmreq and olderloadpwmreq and (not loadpwmack) and (not doublebuf)) = '1' then
++				pwmstaged <= '0';
++				dbload <= '0';
++			end if;
 +			olddbload <= dbload;
 +			oldloadpwmreq <= loadpwmreq;
  
  --			oldloadpwmreq <= loadpwmreq and (cyclestartflag or (not doublebuf));			
  			oldloadpcrreq <= loadpcrreq;			
-@@ -189,24 +229,48 @@
+@@ -189,24 +235,48 @@
  		end case;
  
  		if rising_edge(clk) then -- 33/48/50 mhz local bus clock			
@@ -337,7 +350,7 @@ Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate com
  			end if;
  			
  			if cyclestart = '1' then
-@@ -150,9 +192,11 @@
+@@ -150,9 +192,17 @@
  			olderloadpwmreq <= oldloadpwmreq;
  			olderloadpcrreq <= oldloadpcrreq;
  			
@@ -345,13 +358,19 @@ Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate com
 -				oldloadpwmreq <= '1';
 +			if (pwmstaged and (cyclestart or (not doublebuf)) and (not dbload)) = '1' then
 +				dbload <= '1';
++			end if;
++			-- P5: a direct (not double buffered) load cancels an older staged value and its
++			-- pending dbload, so a staged value can never overwrite a newer direct load
++			if (oldloadpwmreq and olderloadpwmreq and (not loadpwmack) and (not doublebuf)) = '1' then
++				pwmstaged <= '0';
++				dbload <= '0';
  			end if;
 +			olddbload <= dbload;
 +			oldloadpwmreq <= loadpwmreq;
  			
  --			oldloadpwmreq <= loadpwmreq and (cyclestartflag or (not doublebuf));			
  			oldloadpcrreq <= loadpcrreq;			
-@@ -212,27 +256,53 @@
+@@ -212,27 +262,53 @@
  
  		if rising_edge(clk) then -- 33/48/50 mhz local bus clock			
  
