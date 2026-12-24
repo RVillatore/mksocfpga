@@ -136,6 +136,12 @@ HW/hm2-mesa/MESA-SOURCE):
                            assertions so Quartus accepts them (8 hunks).
                            P4 (changed 2026-12-23): makexy2mods constant written with
                            ieee.numeric_std names so Questa analyses it (1 hunk).
+  upstream/pwmrefh.vhd, pwmpdmgenh.vhd, dpwmpdmgenh.vhd
+                           P5 (changed 2026-12-24): PWM register loads from the bus
+                           clock to clkhigh use a request/acknowledge handshake
+                           instead of an asynchronous request clear, so a second
+                           write cannot corrupt or lose a load (11 hunks; the
+                           changed lines carry "P5" comments).
 
 The change notice for hostmot2.vhd and hmtimers.vhd is this section and the
 patch files. A one-line comment inserted by the import script after the
@@ -147,7 +153,7 @@ Our additions to Mesa files (decided by the maintainer 2026-12-23)
 The firmware ID block and read decode in
 HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/hostmot2_cfg_mesa.vhd.in (modelled on
 the logic the legacy hostmot2.vhd had; the file sits under Peter Wallace's 2007
-header) and patches P1 to P4 above are offered under the same disjunctive dual
+header) and patches P1 to P5 above are offered under the same disjunctive dual
 licence as the file they change (GPL-2.0-or-later or 3-clause BSD), so each
 file has one set of terms.
 

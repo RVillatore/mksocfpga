@@ -1,0 +1,416 @@
+P5: PWM load handshake for unrelated clk and hclk (pwmrefh, pwmpdmgenh, dpwmpdmgenh).
+
+The PWM rate, PDM rate, PWM mode and PWM value registers are written on clk (clklow, the bus
+clock) into pre-registers and handed to hclk (clkhigh) with a request flag, a two-flop
+synchroniser and an asynchronous request clear from hclk. A second bus write to the same register
+while the request of the first is being loaded (about 2 hclk periods after the hclk side starts
+the load) changes the pre-register under the capturing edge (bits of the old and the new value
+mix) and its own request is lost to the asynchronous clear (the new value is not loaded until the
+next write). With a double-buffered PWM value the load waits for the PWM cycle start, so under
+LinuxCNC (one value write per servo period, double buffering in the PWM modes) the window is hit
+when the PWM period is about the servo period or longer. Analysis and simulation: task PWM-1
+(logs/runs/PWM-1/analysis.md of the DE10-Nano LinuxCNC project).
+
+Change, per register:
+- clk side: the request is cleared by a synchronised acknowledge instead of the asynchronous
+  clear. While a transfer is in progress (request or acknowledge set) the pre-register is not
+  changed; a write in that time goes to a next... register and is sent when the transfer is done
+  (the newest write wins, as before).
+- hclk side: the load (old and older and not ack) sets the acknowledge, which is held until the
+  synchronised request is gone. A double-buffered PWM value is taken into stgpwmval (stgdir,
+  stgditherval) at once and loaded into pwmval at the cycle start, 2 hclk periods after it as
+  before (dbload, olddbload replace the gated oldloadpwmreq).
+Unchanged: register map, IDROM, the clk edge of a write and the hclk edge of the load of a single
+write (non-double-buffered: 2 hclk edges after the request is seen; double-buffered: 2 hclk edges
+after the cycle start). A double-buffered write must now reach the hclk side 2 hclk periods
+before a cycle start to be used at that cycle start (the write itself is asynchronous to the PWM
+cycle). A write that follows another one to the same register within about 7 bus cycles is sent
+after the first transfer (one more handshake, about 100 to 200 ns).
+Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate commit).
+
+--- a/pwmrefh.vhd
++++ b/pwmrefh.vhd
+@@ -102,6 +102,17 @@
+ signal pdmratelatchloadreq: std_logic;
+ signal oldpdmratelatchloadreq: std_logic;
+ signal olderpdmratelatchloadreq: std_logic;
++-- mksocfpga patch P5: load handshake (request/acknowledge) between clk and hclk
++signal pwmratelatchloadack: std_logic;
++signal oldpwmratelatchloadack: std_logic;
++signal olderpwmratelatchloadack: std_logic;
++signal nextpwmratelatch: std_logic_vector (15 downto 0);
++signal nextpwmratevalid: std_logic;
++signal pdmratelatchloadack: std_logic;
++signal oldpdmratelatchloadack: std_logic;
++signal olderpdmratelatchloadack: std_logic;
++signal nextpdmratelatch: std_logic_vector (15 downto 0);
++signal nextpdmratevalid: std_logic;
+ signal prate: std_logic;
+ 
+ 
+@@ -116,8 +127,12 @@
+ 	begin
+ 		if rising_edge(hclk) then	  			-- 100 Mhz high speed clock
+ 			
+-			if oldpwmratelatchloadreq = '1' and olderpwmratelatchloadreq = '1' then
++			if oldpwmratelatchloadreq = '1' and olderpwmratelatchloadreq = '1' and pwmratelatchloadack = '0' then -- P5
+ 				pwmratelatch <= prepwmratelatch;
++				pwmratelatchloadack <= '1';
++			end if;
++			if pwmratelatchloadack = '1' and olderpwmratelatchloadreq = '0' then
++				pwmratelatchloadack <= '0';
+ 			end if;
+ 			oldpwmratelatchloadreq	<= pwmratelatchloadreq;
+ 			olderpwmratelatchloadreq	<= oldpwmratelatchloadreq;
+@@ -128,8 +143,12 @@
+ 			end if;		-- old /= new
+ 			
+ 			
+-			if oldpdmratelatchloadreq = '1' and olderpdmratelatchloadreq = '1' then
++			if oldpdmratelatchloadreq = '1' and olderpdmratelatchloadreq = '1' and pdmratelatchloadack = '0' then -- P5
+ 				pdmratelatch <= prepdmratelatch;
++				pdmratelatchloadack <= '1';
++			end if;
++			if pdmratelatchloadack = '1' and olderpdmratelatchloadreq = '0' then
++				pdmratelatchloadack <= '0';
+ 			end if;
+ 			oldpdmratelatchloadreq	<= pdmratelatchloadreq;
+ 			olderpdmratelatchloadreq	<= oldpdmratelatchloadreq;
+@@ -144,22 +163,44 @@
+ 		end if;  -- hclk
+ 
+ 		if rising_edge(clk) then	  -- 33/48/50 Mhz local bus clock
+-			if pwmrateload = '1' then
++			if (pwmratelatchloadreq and olderpwmratelatchloadack) = '1' then -- P5
++				pwmratelatchloadreq <= '0';
++			end if;
++			if pwmrateload = '1' and (pwmratelatchloadreq or olderpwmratelatchloadack) = '1' then
++				nextpwmratelatch <= ibus;
++				nextpwmratevalid <= '1';
++			elsif pwmrateload = '1' then
+  		   	prepwmratelatch <= ibus;
+ 				pwmratelatchloadreq	<= '1';
++				nextpwmratevalid <= '0';
++			elsif (nextpwmratevalid and not (pwmratelatchloadreq or olderpwmratelatchloadack)) = '1' then
++				prepwmratelatch <= nextpwmratelatch;
++				pwmratelatchloadreq <= '1';
++				nextpwmratevalid <= '0';
+ 			end if;				
+-			if pdmrateload = '1' then
++			oldpwmratelatchloadack <= pwmratelatchloadack;
++			olderpwmratelatchloadack <= oldpwmratelatchloadack;
++			if (pdmratelatchloadreq and olderpdmratelatchloadack) = '1' then -- P5
++				pdmratelatchloadreq <= '0';
++			end if;
++			if pdmrateload = '1' and (pdmratelatchloadreq or olderpdmratelatchloadack) = '1' then
++				nextpdmratelatch <= ibus;
++				nextpdmratevalid <= '1';
++			elsif pdmrateload = '1' then
+  		   	prepdmratelatch <= ibus;
+ 				pdmratelatchloadreq	<= '1';
++				nextpdmratevalid <= '0';
++			elsif (nextpdmratevalid and not (pdmratelatchloadreq or olderpdmratelatchloadack)) = '1' then
++				prepdmratelatch <= nextpdmratelatch;
++				pdmratelatchloadreq <= '1';
++				nextpdmratevalid <= '0';
+ 			end if;				
++			oldpdmratelatchloadack <= pdmratelatchloadack;
++			olderpdmratelatchloadack <= oldpdmratelatchloadack;
+ 		end if;  -- clk
+ 		
+-		if olderpwmratelatchloadreq = '1' then	-- asyncronous request clear
+-			pwmratelatchloadreq	<= '0';
+-		end if;
+-		if olderpdmratelatchloadreq = '1' then	-- asyncronous request clear
+-			pdmratelatchloadreq	<= '0';
+-		end if;
++		-- P5: no asynchronous request clear of pwmratelatchloadreq (cleared by the acknowledge on clk)
++		-- P5: no asynchronous request clear of pdmratelatchloadreq (cleared by the acknowledge on clk)
+ 		refcount <= count;
+ 		pdmrate <= prate;
+ 	end process;
+--- a/pwmpdmgenh.vhd
++++ b/pwmpdmgenh.vhd
+@@ -112,6 +112,23 @@
+ signal olderloadpcrreq: std_logic;
+ signal oldtoggle: std_logic;
+ signal cyclestart: std_logic;
++-- mksocfpga patch P5: load handshake (request/acknowledge) between clk and hclk
++signal loadpwmack: std_logic;
++signal oldloadpwmack: std_logic;
++signal olderloadpwmack: std_logic;
++signal loadpcrack: std_logic;
++signal oldloadpcrack: std_logic;
++signal olderloadpcrack: std_logic;
++signal nextpwmval: std_logic_vector (refwidth-2 downto 0);
++signal nextdir: std_logic;
++signal nextpwmvalid: std_logic;
++signal nextmodereg: std_logic_vector(5 downto 0);
++signal nextpcrvalid: std_logic;
++signal stgpwmval: std_logic_vector (refwidth-2 downto 0);
++signal stgdir: std_logic;
++signal pwmstaged: std_logic;
++signal dbload: std_logic;
++signal olddbload: std_logic;
+ 
+ begin
+ 	apwmgen: process  (clk,hclk,refcount,ibus,loadpwmval,pwmval,pwm,
+@@ -125,20 +142,43 @@
+ 			if pdmrate = '1' then
+ 				pdmaccum <= ('0'&pdmaccum(refwidth-2 downto 0)) + ('0'&pwmval);
+ 			end if;	
+-			if oldloadpwmreq = '1'  and olderloadpwmreq = '1' then
+-				pwmval <= prepwmval;
+-				dir <= predir;
+-				oldloadpwmreq <= '0';
++			-- P5: the pre-registers stay stable from request to acknowledge; a double buffered
++			-- value waits for the cycle start in stgpwmval and is loaded 2 hclks after it, as before
++			if dbload = '1' and olddbload = '1' then
++				pwmval <= stgpwmval;
++				dir <= stgdir;
++				dbload <= '0';
++				pwmstaged <= '0';
++			end if;
++			if oldloadpwmreq = '1'  and olderloadpwmreq = '1' and loadpwmack = '0' then
++				if doublebuf = '0' then
++					pwmval <= prepwmval;
++					dir <= predir;
++				else
++					stgpwmval <= prepwmval;
++					stgdir <= predir;
++					pwmstaged <= '1';
++				end if;
++				loadpwmack <= '1';
+ 			end if;  		
+-			if oldloadpcrreq = '1' and olderloadpcrreq ='1' then
++			if loadpwmack = '1' and olderloadpwmreq = '0' then
++				loadpwmack <= '0';
++			end if;
++			if oldloadpcrreq = '1' and olderloadpcrreq ='1' and loadpcrack = '0' then
+  		   	modereg <= premodereg;			
++				loadpcrack <= '1';
++			end if;
++			if loadpcrack = '1' and olderloadpcrreq = '0' then
++				loadpcrack <= '0';
+ 			end if;
+ 			
+ 			olderloadpwmreq <= oldloadpwmreq;
+ 			olderloadpcrreq <= oldloadpcrreq;
+-			if (loadpwmreq and (cyclestart or (not doublebuf))) = '1' then
+-				oldloadpwmreq <= '1';
++			if (pwmstaged and (cyclestart or (not doublebuf)) and (not dbload)) = '1' then
++				dbload <= '1';
+ 			end if;
++			olddbload <= dbload;
++			oldloadpwmreq <= loadpwmreq;
+ 
+ --			oldloadpwmreq <= loadpwmreq and (cyclestartflag or (not doublebuf));			
+ 			oldloadpcrreq <= loadpcrreq;			
+@@ -189,24 +229,48 @@
+ 		end case;
+ 
+ 		if rising_edge(clk) then -- 33/48/50 mhz local bus clock			
+-			if loadpwmval = '1' then			 
++			-- P5: a request is cleared by the acknowledge (was an asynchronous clear from hclk);
++			-- a write during a transfer is kept in next... and sent when the transfer is done
++			if (loadpwmreq and olderloadpwmack) = '1' then
++				loadpwmreq <= '0';
++			end if;
++			if (loadpcrreq and olderloadpcrack) = '1' then
++				loadpcrreq <= '0';
++			end if;
++			if loadpwmval = '1' and (loadpwmreq or olderloadpwmack) = '1' then
++				nextpwmval <= ibus((refwidth-2)+16 downto 16);
++				nextdir <= ibus(BusWidth -1);
++				nextpwmvalid <= '1';
++			elsif loadpwmval = '1' then			 
+ 				prepwmval <= ibus((refwidth-2)+16 downto 16); -- Fixme! only works for buswidth 32	
+ 				predir <= ibus(BusWidth -1);
+ 				loadpwmreq <= '1';
++				nextpwmvalid <= '0';
++			elsif (nextpwmvalid and not (loadpwmreq or olderloadpwmack)) = '1' then
++				prepwmval <= nextpwmval;
++				predir <= nextdir;
++				loadpwmreq <= '1';
++				nextpwmvalid <= '0';
+ 			end if;	
+-			if pcrloadcmd = '1' then
++			if pcrloadcmd = '1' and (loadpcrreq or olderloadpcrack) = '1' then
++				nextmodereg <= ibus(5 downto 0);
++				nextpcrvalid <= '1';
++			elsif pcrloadcmd = '1' then
+ 				premodereg <= ibus(5 downto 0);
+ 				loadpcrreq <= '1';
++				nextpcrvalid <= '0';
++			elsif (nextpcrvalid and not (loadpcrreq or olderloadpcrack)) = '1' then
++				premodereg <= nextmodereg;
++				loadpcrreq <= '1';
++				nextpcrvalid <= '0';
+ 			end if;	
++			oldloadpwmack <= loadpwmack;
++			olderloadpwmack <= oldloadpwmack;
++			oldloadpcrack <= loadpcrack;
++			olderloadpcrack <= oldloadpcrack;
+ 		end if; -- clk
+ 
+-		if olderloadpwmreq = '1' then -- asynchronous request clear, could use flancter but dont need async clear 
+-			loadpwmreq <= '0';
+-		end if;		
+-
+-		if olderloadpcrreq = '1' then -- asynchronous request clear ""
+-			loadpcrreq <= '0';
+-		end if;	
++		-- P5: no asynchronous request clear (the acknowledge clears the request on clk)
+ 		
+ 		case pwmoutmode is
+ 			when "00" =>
+--- a/dpwmpdmgenh.vhd
++++ b/dpwmpdmgenh.vhd
+@@ -118,6 +118,25 @@
+ signal olderloadpcrreq: std_logic;
+ signal oldtoggle: std_logic;
+ signal cyclestart: std_logic;
++-- mksocfpga patch P5: load handshake (request/acknowledge) between clk and hclk
++signal loadpwmack: std_logic;
++signal oldloadpwmack: std_logic;
++signal olderloadpwmack: std_logic;
++signal loadpcrack: std_logic;
++signal oldloadpcrack: std_logic;
++signal olderloadpcrack: std_logic;
++signal nextpwmval: std_logic_vector (refwidth-2 downto 0);
++signal nextditherval: std_logic_vector(3 downto 0);
++signal nextdir: std_logic;
++signal nextpwmvalid: std_logic;
++signal nextmodereg: std_logic_vector(6 downto 0);
++signal nextpcrvalid: std_logic;
++signal stgpwmval: std_logic_vector (refwidth-2 downto 0);
++signal stgditherval: std_logic_vector(3 downto 0);
++signal stgdir: std_logic;
++signal pwmstaged: std_logic;
++signal dbload: std_logic;
++signal olddbload: std_logic;
+ 
+ begin
+ 	apwmgen: process  (clk,hclk,refcount,ibus,loadpwmval,pwmval,pwm,
+@@ -132,15 +151,38 @@
+ 				pdmaccum <= ('0'&pdmaccum(refwidth-2 downto 0)) + ('0'&pwmval);
+ 			end if;	
+ 			
+-			if oldloadpwmreq = '1'  and olderloadpwmreq = '1' then
+-				pwmval <= prepwmval;
+-				ditherval <= preditherval;	
+-				dir <= predir;
+-				oldloadpwmreq <= '0';
++			-- P5: the pre-registers stay stable from request to acknowledge; a double buffered
++			-- value waits for the cycle start in stgpwmval and is loaded 2 hclks after it, as before
++			if dbload = '1' and olddbload = '1' then
++				pwmval <= stgpwmval;
++				ditherval <= stgditherval;
++				dir <= stgdir;
++				dbload <= '0';
++				pwmstaged <= '0';
++			end if;
++			if oldloadpwmreq = '1'  and olderloadpwmreq = '1' and loadpwmack = '0' then
++				if doublebuf = '0' then
++					pwmval <= prepwmval;
++					ditherval <= preditherval;
++					dir <= predir;
++				else
++					stgpwmval <= prepwmval;
++					stgditherval <= preditherval;
++					stgdir <= predir;
++					pwmstaged <= '1';
++				end if;
++				loadpwmack <= '1';
+ 			end if;  		
++			if loadpwmack = '1' and olderloadpwmreq = '0' then
++				loadpwmack <= '0';
++			end if;
+ 			
+-			if oldloadpcrreq = '1' and olderloadpcrreq ='1' then
++			if oldloadpcrreq = '1' and olderloadpcrreq ='1' and loadpcrack = '0' then
+  		   	modereg <= premodereg;			
++				loadpcrack <= '1';
++			end if;
++			if loadpcrack = '1' and olderloadpcrreq = '0' then
++				loadpcrack <= '0';
+ 			end if;
+ 			
+ 			if cyclestart = '1' then
+@@ -150,9 +192,11 @@
+ 			olderloadpwmreq <= oldloadpwmreq;
+ 			olderloadpcrreq <= oldloadpcrreq;
+ 			
+-			if (loadpwmreq and (cyclestart or (not doublebuf))) = '1' then
+-				oldloadpwmreq <= '1';
++			if (pwmstaged and (cyclestart or (not doublebuf)) and (not dbload)) = '1' then
++				dbload <= '1';
+ 			end if;
++			olddbload <= dbload;
++			oldloadpwmreq <= loadpwmreq;
+ 			
+ --			oldloadpwmreq <= loadpwmreq and (cyclestartflag or (not doublebuf));			
+ 			oldloadpcrreq <= loadpcrreq;			
+@@ -212,27 +256,53 @@
+ 
+ 		if rising_edge(clk) then -- 33/48/50 mhz local bus clock			
+ 
+-			if loadpwmval = '1' then			 
++			-- P5: a request is cleared by the acknowledge (was an asynchronous clear from hclk);
++			-- a write during a transfer is kept in next... and sent when the transfer is done
++			if (loadpwmreq and olderloadpwmack) = '1' then
++				loadpwmreq <= '0';
++			end if;
++			if (loadpcrreq and olderloadpcrack) = '1' then
++				loadpcrreq <= '0';
++			end if;
++			if loadpwmval = '1' and (loadpwmreq or olderloadpwmack) = '1' then
++				nextpwmval <= ibus((refwidth-2)+16 downto 16);
++				nextditherval <= ibus(15 downto 12);
++				nextdir <= ibus(BusWidth -1);
++				nextpwmvalid <= '1';
++			elsif loadpwmval = '1' then			 
+ 				prepwmval <= ibus((refwidth-2)+16 downto 16); -- Fixme! only works for buswidth 32	
+ 				preditherval <= ibus(15 downto 12); 
+ 				predir <= ibus(BusWidth -1);
+ 				loadpwmreq <= '1';
++				nextpwmvalid <= '0';
++			elsif (nextpwmvalid and not (loadpwmreq or olderloadpwmack)) = '1' then
++				prepwmval <= nextpwmval;
++				preditherval <= nextditherval;
++				predir <= nextdir;
++				loadpwmreq <= '1';
++				nextpwmvalid <= '0';
+ 			end if;	
+ 
+-			if pcrloadcmd = '1' then
++			if pcrloadcmd = '1' and (loadpcrreq or olderloadpcrack) = '1' then
++				nextmodereg <= ibus(6 downto 0);
++				nextpcrvalid <= '1';
++			elsif pcrloadcmd = '1' then
+ 				premodereg <= ibus(6 downto 0);
+ 				loadpcrreq <= '1';
++				nextpcrvalid <= '0';
++			elsif (nextpcrvalid and not (loadpcrreq or olderloadpcrack)) = '1' then
++				premodereg <= nextmodereg;
++				loadpcrreq <= '1';
++				nextpcrvalid <= '0';
+ 			end if;	
++			oldloadpwmack <= loadpwmack;
++			olderloadpwmack <= oldloadpwmack;
++			oldloadpcrack <= loadpcrack;
++			olderloadpcrack <= oldloadpcrack;
+ 
+ 		end if; -- clk
+ 
+-		if olderloadpwmreq = '1' then -- asynchronous request clear, could use flancter but dont need async clear 
+-			loadpwmreq <= '0';
+-		end if;		
+-
+-		if olderloadpcrreq = '1' then -- asynchronous request clear ""
+-			loadpcrreq <= '0';
+-		end if;	
++		-- P5: no asynchronous request clear (the acknowledge clears the request on clk)
+ 		
+ 		case pwmoutmode is
+ 			when "00" =>
