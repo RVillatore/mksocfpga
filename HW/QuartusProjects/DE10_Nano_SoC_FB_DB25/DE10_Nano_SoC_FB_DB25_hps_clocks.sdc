@@ -7,8 +7,11 @@
 # create_clock for them has to come later still to take effect.
 
 # h2f_user2_clk is HostMot2 clkhigh (PWM). The IP sdc gives it 5 ns (200 MHz). Under our U-Boot
-# handoff it is the HPS peripheral PLL divided down to 800/6 = 133.33 MHz (7.5 ns), the frequency
-# the Mesa-tree IDROM reports as ClockHigh.
+# handoff it is the HPS SDRAM PLL (VCO 800 MHz) divided down to 800/6 = 133.33 MHz (7.5 ns), the
+# frequency the Mesa-tree IDROM reports as ClockHigh. The FPGA design does not set this frequency:
+# the period below is valid only while the U-Boot handoff gives h2f_user2 133.33 MHz or less. A
+# faster handoff (e.g. 200 MHz) needs this period changed and a rebuild; a build made for 7.5 ns
+# is not checked against a shorter period.
 create_clock -period 7.5 [get_pins -compatibility_mode *|fpga_interfaces|clocks_resets|h2f_user2_clk]
 
 # h2f_user2_clk comes from an HPS PLL and has no phase relation to the 50 MHz board clocks, so the
