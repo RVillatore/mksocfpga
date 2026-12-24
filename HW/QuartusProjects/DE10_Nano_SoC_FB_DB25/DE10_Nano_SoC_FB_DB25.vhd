@@ -36,8 +36,9 @@
 --     HDMI_I2C_SDA are released (high impedance), so the transmitter keeps its power-on state;
 --     the audio pins are not driven and HDMI_TX_INT is not used.
 --
--- Clocks: FPGA_CLK1_50 feeds soc_system and the ADC block; FPGA_CLK2_50 is the 50 MHz fabric
--- clock (HostMot2 clklow, debounce, reset logic, LED blinker). FPGA_CLK3_50 is not used.
+-- Clocks: FPGA_CLK1_50 feeds soc_system (the hm2reg bridge and the HPS bridges), the ADC block
+-- and, as clk50, the fabric logic (HostMot2 clklow, debounce, reset logic, LED blinker), so the
+-- bridge and HostMot2 share one clock. FPGA_CLK2_50 and FPGA_CLK3_50 are not used.
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -196,7 +197,7 @@ architecture rtl of DE10_Nano_SoC_FB_DB25 is
 
 begin
 
-    clk50 <= FPGA_CLK2_50;
+    clk50 <= FPGA_CLK1_50;
 
     LED(7 downto 1) <= pio_leds;
     LED(0)          <= beat;
@@ -334,8 +335,8 @@ begin
         );
 
     ---------------------------------------------------------------------------------------------
-    -- LTC2308 ADC on the hm2reg bus, page SOCADCAddr. clk is the bridge clock FPGA_CLK1_50 (not
-    -- clk50): hm2_rd/hm2_wr/hm2_addr/hm2_to_core come from the bridge in that clock domain.
+    -- LTC2308 ADC on the hm2reg bus, page SOCADCAddr. clk is the bridge clock FPGA_CLK1_50 (= clk50):
+    -- hm2_rd/hm2_wr/hm2_addr/hm2_to_core come from the bridge in that clock domain.
     -- CLK_HZ is the frequency of that clock; the block's datasheet timing asserts use it.
     ---------------------------------------------------------------------------------------------
     adc : entity work.soc_adc_ltc2308
@@ -410,7 +411,8 @@ begin
     end process heartbeat;
 
     ---------------------------------------------------------------------------------------------
-    -- HostMot2. Clocks: clklow = clk50, clkmed = 100 MHz, clkhigh = 200 MHz (soc_system PLL).
+    -- HostMot2. Clocks: clklow = clk50 (the bridge clock), clkmed = HPS user clock 0 (unused by
+    -- these layouts), clkhigh = HPS user clock 2 (133.33 MHz under our U-Boot handoff).
     -- I/O: per 40-pin header, connector bits 0..17 serve DB25 header P2 and bits 18..35 header
     -- P3. Of each 18 bits, 17 are HostMot2 I/O and one (bit 1 or 19) is a HostMot2 status LED.
     -- Keep the form of the "-- GPIO_x -- DB25-Pn" lines and the "-- PIN n" comments (DB25 pin of
