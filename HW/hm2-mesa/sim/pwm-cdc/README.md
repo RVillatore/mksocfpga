@@ -8,7 +8,10 @@ clocks. The Mesa original (library `pwm_orig`) and the copy under test (library 
 side by side on the same bus writes; the scenarios S1 to S6 and the capture monitors are described
 in the file header. Not part of any Quartus project. Needs Questa (VHDL-2008).
 
-Run (from anywhere; files are taken from git, never from the working tree):
+Run (from anywhere). The PWM entities (original and copy under test) are taken from git at the
+given commits, never from the working tree; the testbench (`tb_pwm_cdc.vhd`) and `sim.do` are
+copied from the directory the script is in, so they are the working-tree files next to it (the
+log records the `git describe --dirty` of that tree and the sha256 of both files):
 
     HW/hm2-mesa/sim/pwm-cdc/run-pwm-cdc.sh --questa-run <questa wrapper> --work <new empty dir> \
         --new-ref <commit> [--tree mesa|legacy] [--runs "7501:0 3001:0"] [--log <file>]

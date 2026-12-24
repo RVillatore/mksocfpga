@@ -2,8 +2,8 @@
 # Copyright (C) 2026 MeLLo and contributors
 #
 # vsim -c script for tb_pwm_cdc (run-pwm-cdc.sh). Power-up: the Mesa PWM registers have no
-# initial value; as in the fork's fpga/sim/sim.do (G4b-4) every std_logic / vector signal of the
-# six DUT instances still 'U' after time 0 is deposited with '0' (force -deposit: the design's
+# initial value; as in the smoke simulation of the whole design, every std_logic / vector signal
+# of the six DUT instances still 'U' after time 0 is deposited with '0' (force -deposit: the design's
 # next assignment wins). 'X' is deposited too: the rate accumulators (acc + latch) are already
 # 'X' after run 0 because their latch was 'U' at time 0. Both copies (orig and new) start from
 # the same state, which S3 (lockstep) needs.

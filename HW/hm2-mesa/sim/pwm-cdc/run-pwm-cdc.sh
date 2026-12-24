@@ -25,7 +25,9 @@
 #   --generics G       extra vsim arguments, e.g. "-GS1_TRIALS=100"
 #   --log FILE         full log (default ./pwm-cdc-<label>-<UTC>.log)
 #
-# Files come from git (git show), never from a working tree. Refuses to start (exit 125) while a
+# The PWM entities come from git (git show), never from a working tree; tb_pwm_cdc.vhd and sim.do
+# are copied from the directory of this script (the log records its git describe --dirty and the
+# sha256 of both). Refuses to start (exit 125) while a
 # process named quartus*, vsim*, vish, vcom, vopt, qrun or gate runs (one such job at a time).
 # NEW_FIXED (the testbench reads the P5 acknowledge signals) is set when pwmpdmgenh.vhd at REF
 # has loadpwmack. Exit 0 = every run printed RESULT: PASS; 1 = a run failed; 2 = usage.

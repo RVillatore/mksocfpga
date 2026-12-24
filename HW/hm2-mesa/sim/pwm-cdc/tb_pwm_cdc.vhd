@@ -23,10 +23,11 @@
 --      (identical: the load of a single, isolated write is unchanged).
 --   S4 deadline of a double-buffered write before a cycle start: one write W1 strobed -4..15
 --      refcounts before a cycle start; lead = cycle start - the clklow edge that takes W1. Rule
---      for the patched code (NEW_FIXED): taken by that cycle start if lead >= 4 hclk, not taken
+--      for the patched code (NEW_FIXED): taken by that cycle start if lead > 3 hclk, not taken
 --      if lead < 3 hclk (the request must be seen by an hclk edge 3 hclk periods before the cycle
---      start); for the original: taken if lead > 0. W1 must be loaded by the cycle start after
---      that in any case.
+--      start); at exactly 3 hclk the clklow and hclk edges coincide and either result passes.
+--      For the original: taken if lead > 0. W1 must be loaded by the cycle start after that in
+--      any case.
 --   S5 mode and value writes close together, strobe to strobe 1..12 clklow cycles (1 = adjacent
 --      bus cycles), both orders: (i) V1 staged (double-buffered), mode -> not double-buffered,
 --      then V2; (ii) V1 staged, then mode -> not double-buffered; (iii) mode not db -> db, then
@@ -39,7 +40,7 @@
 --      gaps 0..8 cycles or back to back. Final value must be the last write.
 --   Capture monitors (all scenarios): at a clkhigh edge that takes a clklow pre-register, that
 --   pre-register must not have changed within T_SU before (default one clkhigh period, the
---   TIM-1 set_max_delay of these paths) nor within T_H after the edge.
+--   set_max_delay bound of these paths in the project sdc) nor within T_H after the edge.
 -- Every scenario prints "orig wrong" (the reference) and "new wrong" counts. RESULT: PASS when
 -- the new copy has 0 wrong values in every scenario, 0 monitor hits and 0 lockstep differences.
 library ieee;
@@ -484,8 +485,10 @@ begin
                 else if lead > n_miss_max then n_miss_max := lead; end if; end if;
                 if NEW_FIXED then
                     -- the first hclk edge that sees the request is 0..1 hclk after the clklow edge
-                    -- (0 when the edges coincide: in this zero-delay model hclk sees the new request)
-                    ok_n := (lead < 4 * HP or hit_n) and (lead >= 3 * HP or not hit_n);
+                    -- (0 when the edges coincide: in this zero-delay model hclk sees the new request),
+                    -- so a lead above 3 hclk must be taken and one below 3 hclk must not; exactly
+                    -- 3 hclk is the coincident-edge case, where either result passes
+                    ok_n := (lead <= 3 * HP or hit_n) and (lead >= 3 * HP or not hit_n);
                 else
                     ok_n := hit_n = (lead > 0 ps);
                 end if;
