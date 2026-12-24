@@ -21,5 +21,7 @@ ways (7501, 7499 ps) and fixed (7500 ps), 20 MHz (slower than clklow), 333 MHz a
 (19997 ps). One run at 7500 ps takes a few minutes.
 
 Expected: `RESULT: PASS` for every run with the patched files (exit 0). With `--new-ref` at the
-commit before P5 (the original, `7a9d6e9`) the runs fail in S1, S2 and S6 (the original's
-second-write hazard; `REPRO` line); S4 checks the deadline rule of the version under test.
+commit before P5 (the original, `7a9d6e9`) every default run fails, in S1, S2, S5 (i) or S6
+depending on the clock ratio (the original's second-write hazard; also counted in the `REPRO`
+line of every run). With `--new-ref 5dad154` (P5 before the staged-value fix) S5 (i) fails at
+every ratio but 333 MHz. S4 checks the deadline rule of the version under test.

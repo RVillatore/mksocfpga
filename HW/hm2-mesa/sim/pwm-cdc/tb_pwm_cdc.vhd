@@ -24,8 +24,9 @@
 --   S4 deadline of a double-buffered write before a cycle start: one write W1 strobed -4..15
 --      refcounts before a cycle start; lead = cycle start - the clklow edge that takes W1. Rule
 --      for the patched code (NEW_FIXED): taken by that cycle start if lead >= 4 hclk, not taken
---      if lead <= 3 hclk (the request must be seen 3 hclk edges before the cycle start); for the
---      original: taken if lead > 0. W1 must be loaded by the cycle start after that in any case.
+--      if lead < 3 hclk (the request must be seen by an hclk edge 3 hclk periods before the cycle
+--      start); for the original: taken if lead > 0. W1 must be loaded by the cycle start after
+--      that in any case.
 --   S5 mode and value writes close together, strobe to strobe 1..12 clklow cycles (1 = adjacent
 --      bus cycles), both orders: (i) V1 staged (double-buffered), mode -> not double-buffered,
 --      then V2; (ii) V1 staged, then mode -> not double-buffered; (iii) mode not db -> db, then
@@ -482,7 +483,9 @@ begin
                 if hit_n then if lead < n_hit_min then n_hit_min := lead; end if;
                 else if lead > n_miss_max then n_miss_max := lead; end if; end if;
                 if NEW_FIXED then
-                    ok_n := (lead < 4 * HP or hit_n) and (lead > 3 * HP or not hit_n);
+                    -- the first hclk edge that sees the request is 0..1 hclk after the clklow edge
+                    -- (0 when the edges coincide: in this zero-delay model hclk sees the new request)
+                    ok_n := (lead < 4 * HP or hit_n) and (lead >= 3 * HP or not hit_n);
                 else
                     ok_n := hit_n = (lead > 0 ps);
                 end if;
