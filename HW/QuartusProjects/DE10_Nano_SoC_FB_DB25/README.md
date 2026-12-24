@@ -56,7 +56,29 @@ No other tools: git is optional (used for `build_sha` when building in a git che
 
 Optional environment: `FWID_BUILD_SHA` (commit recorded in the firmware ID, default
 `git rev-parse --short HEAD`, with `-dirty` for local changes), `BUILD_URL` (build id, default
-`local build <UTC time>`). Both are stored in the bitfile.
+`local build <build time>`). Both are stored in the bitfile.
+
+Reproducible builds: two builds of the same sources with the same build time,
+`SOURCE_DATE_EPOCH` (seconds since 1970, see reproducible-builds.org), give a byte-identical
+`.rbf`. The `.sof` differs only in embedded debug-file metadata (file times, generation-time
+comments, a debug-info identifier); its configuration data is identical. `SOURCE_DATE_EPOCH`
+defaults to the commit time of `HEAD` in a clean git checkout (not with `FWID_BUILD_SHA` set:
+then pass it too). The build time goes into the default `BUILD_URL` and replaces Platform
+Designer's generation time, the system ID peripheral's timestamp register (`sysid_qsys`, offset 4
+at lightweight-bridge offset 0x1000) and the `GENERATION_ID` of the system's SLD_INFO
+assignment, after `qsys-generate` in `soc_system_core.sopcinfo` and the files below
+`soc_system_core/` (`soc_system_core.qsys` is not changed). The build stops if the old ID is
+still present in those files afterwards; other files of the project directory are not checked.
+Without a build time the wall clock is used as before. Nothing in hostmot2 or the LinuxCNC
+driver reads the system ID. The log names the source of the build time in one line:
+`Build time: ..., source: SOURCE_DATE_EPOCH given`, `commit time of HEAD <sha>`, or
+`wall clock: <reason>` (FWID_BUILD_SHA set, not a git checkout, or modified or untracked files).
+
+Reproducibility was verified with `SOURCE_DATE_EPOCH` passed explicitly (two builds from
+exported trees). A build in the git checkout itself may leave untracked files that are not
+ignored; the next build then counts the checkout as modified and falls back to the wall clock.
+Pass `SOURCE_DATE_EPOCH` (for example `SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)`) or build
+from a fresh export (`git archive`) to be sure.
 
 Output in `output_files/`: `DE10_Nano_SoC_FB_DB25.<layout>.rbf` (compressed, loaded by U-Boot
 `fpga load` like the Machinekit files), `.rbf.sha256`, `.sof`, `.idrom.txt`, `.idrom.hex` (the
