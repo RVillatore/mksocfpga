@@ -61,13 +61,16 @@ Output in `output_files/`: `DE10_Nano_SoC_FB_DB25.<layout>.rbf` (compressed, loa
 A layout that does not fit the device stops the build with an error and no rbf. Timing
 violations of the analysed clocks give a warning; read `.sta.summary`.
 
-What the timing analysis covers: the project SDC (`DE10_Nano_SoC_FB_DB25.sdc`) is not listed
-in the qsf, as upstream, so only the constraints of the generated IP are applied. Timed are the
-HPS SDRAM interface, the JTAG clock and `h2f_user2_clk` = hostmot2 clkhigh (200 MHz, from the
-HPS IP). Not constrained: hostmot2 clklow (`FPGA_CLK2_50`), the Avalon bus clock
-(`FPGA_CLK1_50`, hm2reg_io), hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0; the IP's
-create_clock for it matches nothing) and all crossings between these clocks. "Timing met" in
-the Quartus summary therefore says nothing about those paths.
+What the timing analysis covers: the qsf lists the project SDC (`DE10_Nano_SoC_FB_DB25.sdc`,
+board clocks and the ADC pins) before the soc_system_core qip and
+`DE10_Nano_SoC_FB_DB25_hps_clocks.sdc` after it. Clocks: `FPGA_CLK1_50` (50 MHz) clocks the
+Avalon side (hm2reg_io, HPS bridges), the ADC block and all fabric logic including hostmot2
+clklow, so the bus between hm2reg_io and hostmot2 is synchronous. `h2f_user2_clk` = hostmot2
+clkhigh (PWM) is constrained at its real 133.33 MHz (the IP sdc's 200 MHz is overridden); its
+crossings with `FPGA_CLK1_50` are asynchronous and each path is bounded to 7.5 ns (see the comments
+in the hps_clocks sdc). `FPGA_CLK2_50` and `FPGA_CLK3_50` are declared but clock nothing.
+hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0) is used by none of the current layouts (the
+IP's create_clock for it then matches nothing); a layout that uses it needs that checked.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
 

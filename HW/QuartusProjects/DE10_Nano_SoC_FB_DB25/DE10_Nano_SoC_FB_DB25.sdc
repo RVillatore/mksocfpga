@@ -6,6 +6,11 @@
 #**************************************************************
 # Create Clock
 #**************************************************************
+# FPGA_CLK1_50 clocks soc_system, the ADC block and all fabric logic, HostMot2 included.
+# FPGA_CLK2_50 and FPGA_CLK3_50 clock nothing; they stay declared so that logic added on them later
+# is timed. They come from the same CDCE937 as FPGA_CLK1_50 but with no guaranteed phase, so such
+# logic must not exchange data with FPGA_CLK1_50 logic without a synchroniser.
+# HPS user clocks (HostMot2 clkhigh): DE10_Nano_SoC_FB_DB25_hps_clocks.sdc.
 create_clock -period "50.0 MHz" [get_ports FPGA_CLK1_50]
 create_clock -period "50.0 MHz" [get_ports FPGA_CLK2_50]
 create_clock -period "50.0 MHz" [get_ports FPGA_CLK3_50]
