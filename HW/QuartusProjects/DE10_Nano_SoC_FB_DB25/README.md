@@ -50,7 +50,17 @@ No other tools: git is optional (used for `build_sha` when building in a git che
 
 Optional environment: `FWID_BUILD_SHA` (commit recorded in the firmware ID, default
 `git rev-parse --short HEAD`, with `-dirty` for local changes), `BUILD_URL` (build id, default
-`local build <UTC time>`). Both are stored in the bitfile.
+`local build <build time>`). Both are stored in the bitfile.
+
+Reproducible builds: two builds of the same sources give identical `.rbf` and `.sof` when they
+use the same build time, `SOURCE_DATE_EPOCH` (seconds since 1970, see
+reproducible-builds.org). It defaults to the commit time of `HEAD` in a clean git checkout
+(not with `FWID_BUILD_SHA` set: then pass it too). The build time goes into the default
+`BUILD_URL` and replaces Platform Designer's generation time, the system ID peripheral's
+timestamp register (`sysid_qsys`, offset 4 at lightweight-bridge offset 0x1000) and the
+`GENERATION_ID` of the system's SLD_INFO assignment, in the generated files after
+`qsys-generate` (`soc_system_core.qsys` is not changed). Without a build time the wall clock is
+used as before. Nothing in hostmot2 or the LinuxCNC driver reads the system ID.
 
 Output in `output_files/`: `DE10_Nano_SoC_FB_DB25.<layout>.rbf` (compressed, loaded by U-Boot
 `fpga load` like the Machinekit files), `.rbf.sha256`, `.sof`, `.idrom.txt`, `.idrom.hex` (the

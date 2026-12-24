@@ -19,7 +19,12 @@
 #                     and PIN files; "mesa" = current Mesa sources in HW/hm2-mesa (imported by
 #                     HW/hm2-mesa/import-mesa.py) with HW/hm2-mesa/config/DE10_Nano_SoC_FB_DB25
 #     FWID_BUILD_SHA  commit recorded in the firmware ID (default: git rev-parse --short HEAD)
-#     BUILD_URL       build id recorded in the firmware ID (default: "local build <UTC time>")
+#     BUILD_URL       build id recorded in the firmware ID (default: "local build <build time>")
+#     SOURCE_DATE_EPOCH  build time in seconds since 1970 (reproducible-builds.org convention), used
+#                     for the default build id and as the system ID timestamp. Default: the commit
+#                     time of HEAD in a clean git checkout without FWID_BUILD_SHA; otherwise the
+#                     wall clock and Platform Designer's own generation time, so the bitfile then
+#                     differs from build to build.
 #
 # Output per layout, in output_files/:
 #     <board>.<layout>.rbf          compressed raw binary (FPP x16/x32 compressed, U-Boot "fpga load")
@@ -114,7 +119,25 @@ if [ -z "$sha" ] && command -v git >/dev/null && git rev-parse --git-dir >/dev/n
             . ../Common ../../hm2 ../../hm2-mesa ../../firmware-tag ../../cv-ip ../../cv-megawizard)" ] \
         || sha="$sha-dirty"
 fi
-build_id=${BUILD_URL:-"local build $(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+# Build time (reproducible builds): SOURCE_DATE_EPOCH if set, else the commit time of HEAD in a clean
+# git checkout, else none (the wall clock is used, as before). It is the time in the default build
+# id and the system ID timestamp (see after qsys-generate), so two builds of one commit are identical.
+epoch=${SOURCE_DATE_EPOCH:-}
+if [ -z "$epoch" ] && [ -n "$sha" ] && [ "${sha%-dirty}" = "$sha" ] && [ -z "${FWID_BUILD_SHA:-}" ]; then
+    epoch=$(git log -1 --format=%ct HEAD)
+fi
+if [ -n "$epoch" ]; then
+    # The system ID timestamp is a 32-bit register.
+    if ! [[ $epoch =~ ^[0-9]{1,10}$ ]] || [ "$epoch" -gt 2147483647 ]; then
+        die "SOURCE_DATE_EPOCH '$epoch' is not a time in seconds between 0 and 2147483647"
+    fi
+    build_time=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)
+    echo "Build time: $build_time (SOURCE_DATE_EPOCH=$epoch)"
+else
+    build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    echo "Build time: $build_time (wall clock; set SOURCE_DATE_EPOCH for a reproducible build)"
+fi
+build_id=${BUILD_URL:-"local build $build_time"}
 echo "HostMot2 tree: $HM2_TREE ($CONFIG_DIR)"
 echo "Firmware ID: build_sha=${sha:-unknown} comment=$build_id"
 "${PY[@]}" ../../firmware-tag/genfwid3.py --sha "${sha:-unknown}" --build-id "$build_id" \
@@ -127,6 +150,32 @@ echo "Firmware ID: build_sha=${sha:-unknown} comment=$build_id"
 } >hm2_tree.qip
 
 "$QSYS_GENERATE" "$QSYS.qsys" --synthesis=VERILOG --search-path='../../cv-ip/**/*,$'
+
+# Platform Designer sets the system's generation ID to the time of generation. It is the timestamp
+# register of the system ID peripheral (sysid_qsys, a constant in its Verilog) and part of the SLD_INFO
+# assignment of the system qip, so every generation would give a different netlist. With a build
+# time, replace it by SOURCE_DATE_EPOCH in the generated files (the .qsys stays untouched).
+set_generation_id() {
+    local new=$1 gen f n v=$QSYS/synthesis/submodules/${QSYS}_sysid_qsys.v q=$QSYS/synthesis/$QSYS.qip
+    gen=$(sed -n '/<parameter name="AUTO_GENERATION_ID">/,/<\/parameter>/s|.*<value>\([0-9]*\)</value>.*|\1|p' \
+          "$QSYS.sopcinfo")
+    [[ $gen =~ ^[0-9]+$ ]] || die "no AUTO_GENERATION_ID in $QSYS.sopcinfo"
+    n=$(grep -c "^ *assign readdata = address ? $gen : -\{0,1\}[0-9]*;$" "$v") || true
+    [ "$n" = 1 ] || die "$v: expected one 'assign readdata = address ? $gen : <id>;', found $n"
+    n=$(grep -c "SLD_INFO \"QSYS_NAME $QSYS HAS_SOPCINFO 1 GENERATION_ID $gen\"" "$q") || true
+    [ "$n" = 1 ] || die "$q: expected one SLD_INFO line with GENERATION_ID $gen, found $n"
+    [ "$gen" = "$new" ] && return 0
+    # Every generated text file that names the ID: the two above, plus sopcinfo, debuginfo, html, xml.
+    while IFS= read -r f; do
+        sed -i "s/\\b$gen\\b/$new/g" "$f"
+    done < <(grep -rlw -- "$gen" "$QSYS.sopcinfo" "$QSYS")
+    if ! grep -q "^ *assign readdata = address ? $new : " "$v" || ! grep -q "GENERATION_ID $new\"" "$q"; then
+        die "generation ID not replaced"
+    fi
+    grep -rqw -- "$gen" "$QSYS.sopcinfo" "$QSYS" && die "generation ID $gen still present after replacement"
+    echo "Generation ID (system ID timestamp): $gen -> $new"
+}
+[ -z "$epoch" ] || set_generation_id "$epoch"
 
 # ---- per layout
 pins_applied=0
