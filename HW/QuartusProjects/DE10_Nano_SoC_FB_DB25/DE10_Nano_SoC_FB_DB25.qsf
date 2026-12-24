@@ -717,6 +717,10 @@ set_global_assignment -name VERILOG_FILE "../../cv-ip/intr_capturer/intr_capture
 set_global_assignment -name VERILOG_FILE "../../cv-ip/debounce/debounce.v"
 set_global_assignment -name QIP_FILE "../../cv-ip/altsource_probe/hps_reset.qip"
 set_global_assignment -name VERILOG_FILE "../../cv-ip/edge_detect/altera_edge_detector.v"
+# Project timing constraints (clocks of the board oscillators, derived PLL clocks, ADC pins).
+# Must be listed: the soc_system_core qip adds SDC_FILE entries of its own, so the Timing
+# Analyzer does not fall back to <revision>.sdc (until 2026-12-24 this file was never read).
+set_global_assignment -name SDC_FILE DE10_Nano_SoC_FB_DB25.sdc
 set_global_assignment -name QIP_FILE soc_system_core/synthesis/soc_system_core.qip
 set_global_assignment -name VERILOG_FILE soc_system.v
 set_global_assignment -name VHDL_FILE ../Common/soc_adc_ltc2308.vhd
