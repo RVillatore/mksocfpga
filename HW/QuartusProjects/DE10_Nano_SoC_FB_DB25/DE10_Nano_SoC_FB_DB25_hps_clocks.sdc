@@ -10,8 +10,9 @@
 # handoff it is the HPS SDRAM PLL (VCO 800 MHz) divided down to 800/6 = 133.33 MHz (7.5 ns), the
 # frequency the Mesa-tree IDROM reports as ClockHigh. The FPGA design does not set this frequency:
 # the period below is valid only while the U-Boot handoff gives h2f_user2 133.33 MHz or less. A
-# faster handoff (e.g. 200 MHz) needs this period changed and a rebuild; a build made for 7.5 ns
-# is not checked against a shorter period.
+# faster handoff (e.g. 200 MHz) needs this create_clock period and the four set_max_delay /
+# set_min_delay bounds below (7.5 and -7.5 ns, one clkhigh period) changed to the new period, and a
+# rebuild; a build made for 7.5 ns is not checked against a shorter period.
 create_clock -period 7.5 [get_pins -compatibility_mode *|fpga_interfaces|clocks_resets|h2f_user2_clk]
 
 # h2f_user2_clk comes from an HPS PLL and has no phase relation to the 50 MHz board clocks, so the

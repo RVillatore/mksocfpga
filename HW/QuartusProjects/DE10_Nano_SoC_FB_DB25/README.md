@@ -72,14 +72,18 @@ board clocks and the ADC pins) before the soc_system_core qip and
 `DE10_Nano_SoC_FB_DB25_hps_clocks.sdc` after it. Clocks: `FPGA_CLK1_50` (50 MHz) clocks the
 Avalon side (hm2reg_io, HPS bridges), the ADC block and the other fabric logic including hostmot2
 clklow, so the bus between hm2reg_io and hostmot2 is synchronous. The exceptions are hostmot2
-clkhigh (next sentence) and the 65 MHz pll_lcd clock, which only drives the HDMI_TX_CLK pin.
+clkhigh (next sentence) and the two pll_lcd outputs: outclk1 (65 MHz) only drives the
+HDMI_TX_CLK pin, outclk0 (130 MHz) clocks the HPS `f2h_sdram0` port, which is enabled but has no
+master attached.
 `h2f_user2_clk` = hostmot2 clkhigh (PWM) is constrained at its real 133.33 MHz (the IP sdc's
 200 MHz is overridden); its crossings with `FPGA_CLK1_50` are asynchronous and each path is
 bounded to 7.5 ns (see the comments in the hps_clocks sdc). `FPGA_CLK2_50` and `FPGA_CLK3_50`
 are declared but clock nothing. The 133.33 MHz is not set by the FPGA design: it comes from the U-Boot handoff of our boot
 images (HPS SDRAM PLL VCO 800 MHz divided by 6 for h2f_user2). The constraint, and the timing
 result of a build, are valid only with a handoff that sets h2f_user2 to 133.33 MHz or less. A
-faster handoff (e.g. 200 MHz) needs the period in the hps_clocks sdc changed and a rebuild. A
+faster handoff (e.g. 200 MHz) needs, in the hps_clocks sdc, the `create_clock` period and the
+four crossing bounds (the `set_max_delay` 7.5 and `set_min_delay` -7.5 values, one clkhigh
+period) changed to the new period, and a rebuild. A
 build made for 7.5 ns is not checked against a shorter period and may fail it, and nothing in
 the build or on the board warns about the mismatch.
 hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0) is used by none of the current layouts (the

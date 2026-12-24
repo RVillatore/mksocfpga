@@ -238,7 +238,10 @@ soc_adc_ltc2308.vhd, instantiated by its top level since 2026-12-24, task
 ADC-2b) is the fork's own (GPL-2.0-or-later, see its header); the Terasic ADC
 files (HW/QuartusProjects/Common/adc_ltc2308*, HW/cv-ip/ADC_LTC2308_FIFO)
 remain in the repository for the Cramps projects (DE0_Nano_SoC_Cramps,
-DE10_Nano_FB_Cramps), which list them as sources. DE10_Nano_SoC_FB_DB25 builds
+DE10_Nano_FB_Cramps), which use some of them as sources: their qsf files list
+HW/QuartusProjects/Common/adc_ltc2308.v,
+HW/QuartusProjects/Common/adc_ltc2308_fifo.sv and
+HW/cv-ip/ADC_LTC2308_FIFO/adc_data_fifo.qip. DE10_Nano_SoC_FB_DB25 builds
 none of them: its qsf lists none as a source, its Platform Designer system
 instantiates no ADC component, and its synthesis hierarchy has no Terasic ADC
 or FIFO entity. Its qsf no longer names HW/cv-ip/ADC_LTC2308_FIFO in
