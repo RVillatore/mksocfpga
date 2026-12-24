@@ -5,13 +5,13 @@ last-modified: Wed, 28 Oct 2026 22:59:49 GMT
 etag: "61131f-65eee852a4b35"
 zip-sha256: 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
 zip-size: 6361887
-input-key: 1dc76a165eda842e7a17c4f3962c450031323e4ea5a7393d36a3affde4796546
+input-key: 14cc71aad77d7cb3716a9c1afb75c488e35b7e2206321b07275e0720f629c4a0
 manifest-sha256: 5d91d89b2d16c3e48d25b13dc2755b3b82083ae5ee06c30a776cdbb5a04ee5db
 patch: a45bdca716dc6ba9981d3b6b550778869f89d2ac0ff778ca1df5cda0d447171f P1-idromconst-machinekit-constants.patch
 patch: 7c016175448b53a15becdb6c1ea0620fb992a0eeca36b97f81b00513658fb48f P2-hmtimers-prescale-zero-reload.patch
 patch: 14d14b00c23eb77da8f02f442081ab126550361a8f092a888d514e64aee7142c P3-hostmot2-report-processes.patch
 patch: fc6e4146a708c9f915ee715f9795b00e7266a98d277a1ccc1dd80af5e8cb9395 P4-hostmot2-xy2mod-numeric-std.patch
-patch: 801402db4383c6a62fd5ce7991871d997ac11d6508df6f7157e09c4a9bd28a06 P5-pwm-load-handshake.patch
+patch: d13b97669692d5dec21751d860df9693068de187d1006b246aba67db64803475 P5-pwm-load-handshake.patch
 local: e9ad0122e6c770da03a27bd17ed357c455ef5ae568ebf84a07772fe149d48c23 local/unisim_stub.vhd
 # file: <sha256 in zip> <sha256 in upstream/> <name>
 file: 6f46a8e417472a748202150afb3a202884a4863f6d7586a67577782ff6f8fd30 6f46a8e417472a748202150afb3a202884a4863f6d7586a67577782ff6f8fd30 adpram.vhd

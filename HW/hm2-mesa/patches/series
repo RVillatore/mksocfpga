@@ -1,12 +1,13 @@
 # Patches applied by import-mesa.py to the files of upstream/, in this order.
 # Paths in the patches are flat upstream names (a/<file>, b/<file>).
-# Fallback rule (DECISIONS 2026-12-23, O3; threshold raised from ~5 to ~10 by the user the same
+# Fallback rule (decided 2026-12-23; threshold raised from ~5 to ~10 by the user the same
 # day): more than about 10 hunks in total -> the user decides on a one-off import (and on
 # re-evaluating the script). P3 converts every report process of the set (8 hunks).
-# Total 11 hunks (P1 1, P2 1, P3 8, P4 1); P4 approved by the user 2026-12-23 (task G4b-4p).
-# P5 (task PWM-1, 11 hunks in pwmrefh, pwmpdmgenh, dpwmpdmgenh): PWM fix asked for by the user
-# 2026-12-24 on a branch merged only with the user's approval. Total 22 hunks (P1 1, P2 1, P3 8,
-# P4 1, P5 11): above the ~10 threshold, so the merge approval also decides the fallback rule.
+# Total 11 hunks (P1 1, P2 1, P3 8, P4 1); P4 approved by the user 2026-12-23.
+# P5 (PWM load handshake, 11 hunks in pwmrefh, pwmpdmgenh, dpwmpdmgenh): PWM fix asked for by
+# the user 2026-12-24 on a branch merged only with the user's approval. Total 22 hunks (P1 1,
+# P2 1, P3 8, P4 1, P5 11): above the ~10 threshold, so the merge approval also decides the
+# fallback rule.
 P1-idromconst-machinekit-constants.patch
 P2-hmtimers-prescale-zero-reload.patch
 P3-hostmot2-report-processes.patch

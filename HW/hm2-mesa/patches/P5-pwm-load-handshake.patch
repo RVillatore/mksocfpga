@@ -8,8 +8,8 @@ the load) changes the pre-register under the capturing edge (bits of the old and
 mix) and its own request is lost to the asynchronous clear (the new value is not loaded until the
 next write). With a double-buffered PWM value the load waits for the PWM cycle start, so under
 LinuxCNC (one value write per servo period, double buffering in the PWM modes) the window is hit
-when the PWM period is about the servo period or longer. Found and simulated in task PWM-1 of the
-DE10-Nano LinuxCNC project; the testbench is HW/hm2-mesa/sim/pwm-cdc/.
+when the PWM period is about the servo period or longer. Found in simulation; the testbench is
+HW/hm2-mesa/sim/pwm-cdc/.
 
 Change, per register:
 - clk side: the request is cleared by a synchronised acknowledge instead of the asynchronous
@@ -30,9 +30,12 @@ double-buffered write close to a cycle start: to be taken by a cycle start, the 
 seen by an hclk edge at least 3 hclk periods before it (it is staged 2 edges after that edge);
 the original took a request seen at the cycle-start edge itself. A write that arrives later
 (at 133.33 MHz: within about 22.5 ns before the cycle start) is used at the next cycle start, one
-PWM period later. The write is asynchronous to the PWM cycle either way. A write that follows
-another one to the same register while its transfer is in progress (at 50/133.33 MHz within
-about 7 bus cycles) is sent after that transfer (one more handshake, about 100 to 200 ns).
+PWM period later. If an earlier value is still staged for that cycle start, a later write whose
+request is seen 1 or 2 hclk periods before it is still loaded at that cycle start and the earlier
+value is skipped (the last write wins). The write is asynchronous to the PWM cycle either way.
+A write that follows another one to the same register while its transfer is in progress (at
+50/133.33 MHz within about 7 bus cycles) is sent after that transfer (one more handshake, about
+100 to 200 ns).
 Also in the legacy HW/hm2 copies of pwmrefh.vhd and pwmpdmgenh.vhd (separate commit).
 
 --- a/pwmrefh.vhd
