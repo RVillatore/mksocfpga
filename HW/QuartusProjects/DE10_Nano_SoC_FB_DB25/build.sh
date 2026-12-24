@@ -99,7 +99,7 @@ for L in "${LAYOUTS[@]}"; do
 done
 
 # ---- once per board: clean, firmware ID, Platform Designer system
-rm -rf db incremental_db "$QSYS" hps_isw_handoff .qsys_edit stamp
+rm -rf db incremental_db "$QSYS" "$QSYS.sopcinfo" hps_isw_handoff .qsys_edit stamp
 mkdir -p "$OUTPUTDIR"
 # Quartus' own per-run reports; the per-layout copies <board>.<layout>.* are kept.
 clean_reports() {
@@ -167,6 +167,7 @@ echo "Firmware ID: build_sha=${sha:-unknown} comment=$build_id"
 # time, replace it by SOURCE_DATE_EPOCH in the generated files (the .qsys stays untouched).
 set_generation_id() {
     local new=$1 gen f n v=$QSYS/synthesis/submodules/${QSYS}_sysid_qsys.v q=$QSYS/synthesis/$QSYS.qip
+    for f in "$QSYS.sopcinfo" "$v" "$q"; do [ -r "$f" ] || die "qsys-generate wrote no $f"; done
     gen=$(sed -n '/<parameter name="AUTO_GENERATION_ID">/,/<\/parameter>/s|.*<value>\([0-9]*\)</value>.*|\1|p' \
           "$QSYS.sopcinfo")
     [[ $gen =~ ^[0-9]+$ ]] || die "no AUTO_GENERATION_ID in $QSYS.sopcinfo"
