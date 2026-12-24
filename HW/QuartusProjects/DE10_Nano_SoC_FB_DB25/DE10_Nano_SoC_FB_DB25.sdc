@@ -6,7 +6,9 @@
 #**************************************************************
 # Create Clock
 #**************************************************************
-# FPGA_CLK1_50 clocks soc_system, the ADC block and all fabric logic, HostMot2 included.
+# FPGA_CLK1_50 clocks soc_system, the ADC block and the other fabric logic, HostMot2 clklow included.
+# Not on it: HostMot2 clkhigh (h2f_user2_clk) and the two pll_lcd outputs: outclk1 (65 MHz) only
+# drives HDMI_TX_CLK; outclk0 (130 MHz) clocks the HPS f2h_sdram0 port, enabled but with no master.
 # FPGA_CLK2_50 and FPGA_CLK3_50 clock nothing; they stay declared so that logic added on them later
 # is timed. They come from the same CDCE937 as FPGA_CLK1_50 but with no guaranteed phase, so such
 # logic must not exchange data with FPGA_CLK1_50 logic without a synchroniser.
