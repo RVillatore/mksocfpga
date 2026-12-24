@@ -722,6 +722,8 @@ set_global_assignment -name VERILOG_FILE "../../cv-ip/edge_detect/altera_edge_de
 # Analyzer does not fall back to <revision>.sdc (until 2026-12-24 this file was never read).
 set_global_assignment -name SDC_FILE DE10_Nano_SoC_FB_DB25.sdc
 set_global_assignment -name QIP_FILE soc_system_core/synthesis/soc_system_core.qip
+# After the qip: overrides the HPS user clock periods of the generated IP sdc.
+set_global_assignment -name SDC_FILE DE10_Nano_SoC_FB_DB25_hps_clocks.sdc
 set_global_assignment -name VERILOG_FILE soc_system.v
 set_global_assignment -name VHDL_FILE ../Common/soc_adc_ltc2308.vhd
 set_global_assignment -name VHDL_FILE DE10_Nano_SoC_FB_DB25.vhd
