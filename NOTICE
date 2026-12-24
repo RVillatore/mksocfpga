@@ -310,7 +310,10 @@ HW/hm2/ is the HostMot2 copy that mksocfpga carried before this fork. It is
 kept for the DE0-Nano, Cramps and Zynq projects. Compared with upstream
 mksocfpga master (e27a23b) the only change is one added file,
 config/DE0_Nano_SoC_DB25/PIN_4s6p1q_DPLL_GPIO_GPIO_GPIO.vhd (commit 4074178,
-2026-12-21, with the copied Mesa dual-licence header).
+2026-12-21, with the copied Mesa dual-licence header), and pwmrefh.vhd and
+pwmpdmgenh.vhd, changed 2026-12-24 exactly as patch P5 of HW/hm2-mesa changes
+their (byte-identical) Mesa copies (see 2.2; the changed lines carry "P5"
+comments).
 
   * 2016-01-31 (commit d8049ce): first import of the Mesa HostMot2 VHDL by
     Michael Brown.
