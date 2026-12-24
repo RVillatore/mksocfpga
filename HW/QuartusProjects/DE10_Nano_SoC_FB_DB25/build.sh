@@ -122,9 +122,19 @@ fi
 # Build time (reproducible builds): SOURCE_DATE_EPOCH if set, else the commit time of HEAD in a clean
 # git checkout, else none (the wall clock is used, as before). It is the time in the default build
 # id and the system ID timestamp (see after qsys-generate), so two builds of one commit are identical.
+# One line of the log names where the build time came from.
 epoch=${SOURCE_DATE_EPOCH:-}
-if [ -z "$epoch" ] && [ -n "$sha" ] && [ "${sha%-dirty}" = "$sha" ] && [ -z "${FWID_BUILD_SHA:-}" ]; then
+if [ -n "$epoch" ]; then
+    time_source="SOURCE_DATE_EPOCH given"
+elif [ -n "${FWID_BUILD_SHA:-}" ]; then
+    time_source="wall clock: FWID_BUILD_SHA is set and SOURCE_DATE_EPOCH is not"
+elif [ -z "$sha" ]; then
+    time_source="wall clock: not a git checkout"
+elif [ "${sha%-dirty}" != "$sha" ]; then
+    time_source="wall clock: the checkout has modified or untracked files (git status)"
+else
     epoch=$(git log -1 --format=%ct HEAD)
+    time_source="commit time of HEAD $sha"
 fi
 if [ -n "$epoch" ]; then
     # The system ID timestamp is a 32-bit register.
@@ -132,10 +142,10 @@ if [ -n "$epoch" ]; then
         die "SOURCE_DATE_EPOCH '$epoch' is not a time in seconds between 0 and 2147483647"
     fi
     build_time=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)
-    echo "Build time: $build_time (SOURCE_DATE_EPOCH=$epoch)"
+    echo "Build time: $build_time ($epoch), source: $time_source"
 else
     build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    echo "Build time: $build_time (wall clock; set SOURCE_DATE_EPOCH for a reproducible build)"
+    echo "Build time: $build_time, source: $time_source; set SOURCE_DATE_EPOCH for a reproducible build"
 fi
 build_id=${BUILD_URL:-"local build $build_time"}
 echo "HostMot2 tree: $HM2_TREE ($CONFIG_DIR)"
