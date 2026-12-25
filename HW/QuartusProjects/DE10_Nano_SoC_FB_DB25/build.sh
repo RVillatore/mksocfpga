@@ -40,6 +40,9 @@
 #     <board>.<layout>.idrom.txt    IDROM listing (header, modules, pins) from the compiled design
 #     <board>.<layout>.idrom.hex    the 256 IDROM words, word 0 = hostmot2 offset 0x400
 #     <board>.<layout>.{fit,sta}.summary, .timing.txt
+#     <board>_display.<layout>.skew.txt  VARIANT=display only: the set_max_skew check of
+#                                   display/display.sdc (display/check_skew.tcl); a failed check
+#                                   stops the script and leaves no rbf for the layout
 #
 # Builds run one after another in this directory (Quartus cannot run two builds in the same
 # project directory). A layout that does not fit the device, or fails to compile, stops the
@@ -208,6 +211,8 @@ if [ "$VARIANT" = display ]; then
         sed -e "s|^set_global_assignment -name QIP_FILE soc_system_core/synthesis/soc_system_core\.qip$|set_global_assignment -name QIP_FILE $QSYS/synthesis/$QSYS.qip|" \
             -e 's|^set_global_assignment -name VERILOG_FILE soc_system\.v$|set_global_assignment -name VERILOG_FILE display/soc_system.v\nset_global_assignment -name QIP_FILE ../Common/scanout/scanout.qip|' \
             "$BOARDNAME.qsf"
+        # the standard qsf may end without a newline
+        [ -z "$(tail -c 1 "$BOARDNAME.qsf")" ] || echo
         echo "set_global_assignment -name SDC_FILE display/display.sdc"
         echo "set_global_assignment -name VERILOG_MACRO \"SCANOUT_BPP=$DISPLAY_BPP\""
         echo "set_global_assignment -name VERILOG_MACRO \"SCANOUT_BURST=$DISPLAY_BURST\""
@@ -284,6 +289,13 @@ for L in "${LAYOUTS[@]}"; do
             die "layout $L does not fit the device (see $OUTPUTDIR/$PROJECT.fit.rpt)"
         fi
         die "layout $L: compile failed (see $OUTPUTDIR/*.rpt)"
+    fi
+
+    if [ "$VARIANT" = display ]; then
+        # The set_max_skew bounds of display/display.sdc are not in the sta summary checked below.
+        quartus_sta -t display/check_skew.tcl "$PROJECT" "$out.skew.txt" \
+            || die "layout $L: clock-domain crossing skew check failed, see $out.skew.txt"
+        cat "$out.skew.txt"
     fi
 
     quartus_cpf -c -o bitstream_compression=on "$OUTPUTDIR/$PROJECT.sof" "$out.rbf"

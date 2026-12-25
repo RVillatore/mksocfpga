@@ -12,8 +12,10 @@
 --
 -- Write side (wclk): we writes wdata. wused is the number of words in the FIFO as the write side
 -- sees it: it uses a synchronised (older) copy of the read pointer, so it is never lower than
--- the true count. The user must not write when wused = 2**ADDR_BITS (a simulation assert checks
--- it; the write is then dropped).
+-- the true count. It is a register (every write up to the last clock counted, the read pointer
+-- one clock older still), so that the Gray decoding is not in the paths of its users. The user
+-- must not write when wused = 2**ADDR_BITS (a simulation assert checks it; the write is then
+-- dropped).
 -- Read side (rclk), show-ahead: rvalid = 1 means rdata is the oldest word; re = 1 in that clock
 -- removes it, and the next word (if any) is on rdata in the next clock. re while rvalid = 0 is
 -- ignored.
@@ -63,7 +65,7 @@ architecture rtl of scanout_fifo is
     signal wbin      : unsigned(ADDR_BITS downto 0) := (others => '0');
     signal wgray     : unsigned(ADDR_BITS downto 0) := (others => '0');
     signal rgray_w   : std_logic_vector(ADDR_BITS downto 0);
-    signal wused_i   : unsigned(ADDR_BITS downto 0);
+    signal wused_i   : unsigned(ADDR_BITS downto 0) := (others => '0');
 
     -- read side
     signal rbin      : unsigned(ADDR_BITS downto 0) := (others => '0');
@@ -82,7 +84,6 @@ begin
         generic map (WIDTH => ADDR_BITS + 1)
         port map (clk => wclk, rst => wrst, d => std_logic_vector(rgray), q => rgray_w);
 
-    wused_i <= wbin - gray2bin(unsigned(rgray_w));
     wused   <= wused_i;
 
     wr : process (wclk)
@@ -90,17 +91,22 @@ begin
     begin
         if rising_edge(wclk) then
             if wrst = '1' then
-                wbin  <= (others => '0');
-                wgray <= (others => '0');
-            elsif we = '1' then
-                assert wused_i < DEPTH
-                    report "scanout_fifo: write while full (word dropped)" severity error;
-                if wused_i < DEPTH then
-                    ram(to_integer(wbin(ADDR_BITS - 1 downto 0))) <= wdata;
-                    nb    := wbin + 1;
-                    wbin  <= nb;
-                    wgray <= bin2gray(nb);
+                wbin    <= (others => '0');
+                wgray   <= (others => '0');
+                wused_i <= (others => '0');
+            else
+                nb := wbin;
+                if we = '1' then
+                    assert wused_i < DEPTH
+                        report "scanout_fifo: write while full (word dropped)" severity error;
+                    if wused_i < DEPTH then
+                        ram(to_integer(wbin(ADDR_BITS - 1 downto 0))) <= wdata;
+                        nb    := wbin + 1;
+                        wbin  <= nb;
+                        wgray <= bin2gray(nb);
+                    end if;
                 end if;
+                wused_i <= nb - gray2bin(unsigned(rgray_w));
             end if;
         end if;
     end process;

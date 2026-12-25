@@ -4,7 +4,7 @@ Copyright (C) 2026 MeLLo and contributors
 
 --- a/scanout_fifo.vhd
 +++ b/scanout_fifo.vhd
-@@ -128,7 +128,7 @@
+@@ -134,7 +134,7 @@
                  rgray <= (others => '0');
              else
                  rbin  <= rbin_next;
