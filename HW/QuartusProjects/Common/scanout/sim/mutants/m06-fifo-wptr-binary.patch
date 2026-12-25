@@ -4,12 +4,12 @@ Copyright (C) 2026 MeLLo and contributors
 
 --- a/scanout_fifo.vhd
 +++ b/scanout_fifo.vhd
-@@ -99,7 +99,7 @@
-                     ram(to_integer(wbin(ADDR_BITS - 1 downto 0))) <= wdata;
-                     nb    := wbin + 1;
-                     wbin  <= nb;
--                    wgray <= bin2gray(nb);
-+                    wgray <= nb;
+@@ -103,7 +103,7 @@
+                         ram(to_integer(wbin(ADDR_BITS - 1 downto 0))) <= wdata;
+                         nb    := wbin + 1;
+                         wbin  <= nb;
+-                        wgray <= bin2gray(nb);
++                        wgray <= nb;
+                     end if;
                  end if;
-             end if;
-         end if;
+                 wused_i <= nb - gray2bin(unsigned(rgray_w));
