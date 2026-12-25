@@ -52,6 +52,7 @@
 --          model holds back the answers to the reads issued before it: registers back to reset
 --          values, outputs idle, no requests; enable with B1; 4 lines later the held answers
 --          (old ID) come, before those for frame 16; frame 16 exact, no flush, FRAMES 1
+--       A watchdog ends the run with FAIL after 40 frame times if the scenario has not finished.
 --       The reader's outstanding counters are natural subtypes: a count below 0 would stop the
 --       simulation with a range error.
 -- Result line: "RESULT: PASS" when every check passed, else "RESULT: FAIL (<n> errors)".
@@ -680,6 +681,20 @@ begin
     ---------------------------------------------------------------------------------------------
     -- scenario
     ---------------------------------------------------------------------------------------------
+    -- watchdog: the scenario needs about 20 frame times; a design that never reaches a frame
+    -- count the scenario waits for would otherwise run for ever
+    watchdog : process
+        constant LIMIT : time := (40 * H_TOTAL * V_TOTAL) * (PIX_PS * 1 ps);
+    begin
+        wait for LIMIT;
+        if not done then
+            report "TB: time limit of 40 frame times reached, scenario not finished" severity error;
+            report "RESULT: FAIL (time limit)";
+            std.env.stop;
+        end if;
+        wait;
+    end process;
+
     scen : process
         variable errs : natural := 0;
         variable d    : std_logic_vector(31 downto 0);
