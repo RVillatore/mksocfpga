@@ -208,6 +208,8 @@ if [ "$VARIANT" = display ]; then
         sed -e "s|^set_global_assignment -name QIP_FILE soc_system_core/synthesis/soc_system_core\.qip$|set_global_assignment -name QIP_FILE $QSYS/synthesis/$QSYS.qip|" \
             -e 's|^set_global_assignment -name VERILOG_FILE soc_system\.v$|set_global_assignment -name VERILOG_FILE display/soc_system.v\nset_global_assignment -name QIP_FILE ../Common/scanout/scanout.qip|' \
             "$BOARDNAME.qsf"
+        # the standard qsf may end without a newline
+        [ -z "$(tail -c 1 "$BOARDNAME.qsf")" ] || echo
         echo "set_global_assignment -name SDC_FILE display/display.sdc"
         echo "set_global_assignment -name VERILOG_MACRO \"SCANOUT_BPP=$DISPLAY_BPP\""
         echo "set_global_assignment -name VERILOG_MACRO \"SCANOUT_BURST=$DISPLAY_BURST\""
