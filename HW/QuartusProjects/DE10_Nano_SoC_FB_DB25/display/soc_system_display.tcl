@@ -49,10 +49,10 @@ set clk_src ""
 set rst_srcs {}
 foreach c [get_connections] {
     set ends [split $c /]
-    if {[lindex $ends 1] eq "mm_bridge_0.clk"} { set clk_src [lindex $ends 0] }
-    if {[lindex $ends 1] eq "mm_bridge_0.reset"} { lappend rst_srcs [lindex $ends 0] }
+    if {[string equal [lindex $ends 1] "mm_bridge_0.clk"]} { set clk_src [lindex $ends 0] }
+    if {[string equal [lindex $ends 1] "mm_bridge_0.reset"]} { lappend rst_srcs [lindex $ends 0] }
 }
-if {$clk_src eq "" || [llength $rst_srcs] == 0} {
+if {[string equal $clk_src ""] || [llength $rst_srcs] == 0} {
     error "soc_system_display.tcl: clock or reset of mm_bridge_0 not found"
 }
 add_connection $clk_src display_csr_bridge.clk
