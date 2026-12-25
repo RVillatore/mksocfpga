@@ -21,8 +21,9 @@ create_clock -period 7.5 [get_pins -compatibility_mode *|fpga_interfaces|clocks_
 # change in HW/hm2): the bus side writes a pre-register and sets a request; clkhigh takes the
 # request through two flip-flops, loads the pre-register only when both are set and then sets an
 # acknowledge; the bus side takes the acknowledge through two flip-flops and only then clears the
-# request; clkhigh clears the acknowledge when the synchronised request is gone. The pre-register
-# changes only while request and acknowledge are both clear. Instead of a cut, every crossing path
+# request; clkhigh clears the acknowledge when the synchronised request is gone. The bus side
+# writes the pre-register only while its request and its synchronised copy of the acknowledge are
+# both clear. Instead of a cut, every crossing path
 # is bounded to one clkhigh period (7.5 ns): data launched with the request has then settled before
 # the synchronised request loads it; the clkhigh -> clklow paths are the acknowledge levels into
 # their two-flop synchronisers. No hold requirement applies to these paths (the data is

@@ -7,7 +7,7 @@
 -- from it (IBUFDS, the differential comparator input of the DSAD module), so this package
 -- declares that one component and nothing else. There is no IBUFDS entity: the declaration
 -- lets Quartus analyse simpledsad.vhd unchanged, and a layout with DSAD modules would fail
--- at elaboration (none of our layouts has one). Plan: plan/g4b-plan.md 3.3 L1.
+-- at elaboration (none of our layouts has one).
 library UNISIM;
 library IEEE;
 use IEEE.std_logic_1164.all;

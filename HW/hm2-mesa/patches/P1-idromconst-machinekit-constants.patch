@@ -5,11 +5,11 @@ hostmot2_cfg wrapper mux), NANOADCTag/Addr/NumRegs/BitMask and CAPSENSETag/Addr/
 BitMask plus the CapSense pin constants, with the values of the legacy
 HW/hm2/config/IDROMConst.vhd. Mesa defines none of these names and uses no tag 0x84, 0x88
 or 0xF8 and no address page 0xF8, so the PIN files keep a single
-"use work.IDROMConst.all". Plan: plan/g4b-plan.md 1.2 K3, 3.3 P1 (decision O5).
+"use work.IDROMConst.all".
 
 NANOADCAddr and CAPSENSEAddr are kept only so legacy layouts and code still compile.
 They are not free pages: NANOADCAddr x"02" is the LED page (Mesa LEDAddr x"02"), and
-page 0x03 is where the DE10 SoC ADC goes (ADC-2), which uses its own constant
+page 0x03 is where the DE10 SoC ADC block goes, which uses its own constant
 (e.g. SOCADCAddr x"03"). New-tree PIN files must not use NANOADCAddr&PadT.
 
 --- a/IDROMConst.vhd

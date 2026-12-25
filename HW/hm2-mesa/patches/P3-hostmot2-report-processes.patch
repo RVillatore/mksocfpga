@@ -3,12 +3,11 @@ P3: hostmot2 report processes as concurrent assertions (Quartus).
 Mesa's hostmot2.vhd reports some generate choices from a process with neither a sensitivity
 list nor a wait statement. Xilinx XST accepts it; Quartus Prime 25.1 refuses it when the
 generate branch is elaborated: Error (10442) "Process Statement must contain either a
-sensitivity list or a Wait Statement" (task G4b-3, first build, hostmot2.vhd:1723,
-logs/runs/G4b-3/build-mesa-1.log). Each such process becomes a concurrent assertion with the
-same message and severity note, which Quartus prints at elaboration (Info 10544); no logic
-changes. All of them are converted, also those our layouts do not elaborate (orchestrator /
-user decision 2026-12-23), found by a scan of all imported files for processes with no
-sensitivity list and no wait (only hostmot2.vhd has any):
+sensitivity list or a Wait Statement" (first build, hostmot2.vhd:1723). Each such process
+becomes a concurrent assertion with the same message and severity note, which Quartus prints
+at elaboration (Info 10544); no logic changes. All of them are converted, also those our
+layouts do not elaborate (maintainer decision 2026-12-23), found by a scan of all imported
+files for processes with no sensitivity list and no wait (only hostmot2.vhd has any):
   - standardpwmreport (line 1723)
   - ditheredpwmreport (line 1745)
   - bissreporths (line 2682)

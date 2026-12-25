@@ -85,7 +85,7 @@ Steinkuehler, 2015, same dual licence), and the Zynq/Vivado files listed by
 2.1 Files without a licence header (assumed Mesa dual licence)
 --------------------------------------------------------------
 
-Decision O2 (2026-12-23): these files carry no header in Mesa's zip. Mesa
+Decided by the maintainer 2026-12-23: these files carry no header in Mesa's zip. Mesa
 states no licence for them. We assume they fall under the same dual licence as
 the rest of Mesa's set, because they are part of the same distribution and
 Mesa's page says only that "This firmware is open source". This is an
@@ -95,8 +95,8 @@ Imported into HW/hm2-mesa/upstream/ and used by the build (6):
   drqlogic.vhd         resrom.vhd        sslbpbrom.vhd
   sslbpbromslow.vhd    sslbpram.vhd      twidrom.vhd
 (Five of them have a "Created from ....bin" comment and no licence text;
-drqlogic.vhd has nothing. G4b-3 review1 counted 5 imported files;
-sslbpbrom.vhd, in HW/hm2-mesa/manifest.txt and hm2_mesa.qip, is the sixth.)
+drqlogic.vhd has nothing. sslbpbrom.vhd, in HW/hm2-mesa/manifest.txt and
+hm2_mesa.qip, is the sixth imported file.)
 
 In Mesa's zip but not imported (not used by this build):
   resroms.vhd  serialhm2.vhd  sslbprom.vhd  sslbprom42.vhd  sslbprom43.vhd
@@ -196,13 +196,12 @@ These terms are not GPL-compatible as written. Keep that in mind
 before publishing bitfiles or redistributing these files. Decided by the
 maintainer 2026-12-23: the files are kept with the terms quoted above, no new
 use of I2C_Controller.v, and an own DE10-Nano top level replaces the
-Terasic-derived one (task TOP-1). The HDMI setup was then dropped from the
-DE10_Nano_SoC_FB_DB25 project (task TOP-2, decided by the maintainer
-2026-12-23).
+Terasic-derived one. The HDMI setup was then dropped from the
+DE10_Nano_SoC_FB_DB25 project (decided by the maintainer 2026-12-23).
 
 The DE10-Nano top level HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/
-DE10_Nano_SoC_FB_DB25.vhd was rewritten by this fork on 2026-12-23 (task
-TOP-1) and is now GPL-2.0-or-later, Copyright (C) 2026 MeLLo and contributors
+DE10_Nano_SoC_FB_DB25.vhd was rewritten by this fork on 2026-12-23 and is
+now GPL-2.0-or-later, Copyright (C) 2026 MeLLo and contributors
 (see its header). It replaces the file that carried Terasic's 2014 header.
 Same entity, ports and connections; it was written from the qsf pin
 assignments, the soc_system component, the HostMot2_cfg entity and
@@ -214,7 +213,7 @@ lines and the "-- PIN n" comments of the 68 HostMot2 I/O associations keep
 the form of the old file because tools parse them; they state wiring facts
 (GPIO bit to DB25 pin), not Terasic text.
 
-Removed from the DE10_Nano_SoC_FB_DB25 project on 2026-12-23 (task TOP-2):
+Removed from the DE10_Nano_SoC_FB_DB25 project on 2026-12-23:
 the HDMI transmitter setup. Until then its top level instantiated
 I2C_HDMI_Config (HW/QuartusProjects/Common/I2C_HDMI_Config.v), which
 instantiates the Terasic I2C_Controller, which instantiates I2C_WRITE_WDATA;
@@ -240,9 +239,9 @@ The fork's clkhigh constraints are in its own file
 DE10_Nano_SoC_FB_DB25_hps_clocks.sdc.
 
 The LTC2308 ADC block of DE10_Nano_SoC_FB_DB25 (HW/QuartusProjects/Common/
-soc_adc_ltc2308.vhd, instantiated by its top level since 2026-12-24, task
-ADC-2b) is the fork's own (GPL-2.0-or-later, see its header); the Terasic ADC
-files (HW/QuartusProjects/Common/adc_ltc2308*, HW/cv-ip/ADC_LTC2308_FIFO)
+soc_adc_ltc2308.vhd, instantiated by its top level since 2026-12-24) is the
+fork's own (GPL-2.0-or-later, see its header); the Terasic ADC files
+(HW/QuartusProjects/Common/adc_ltc2308*, HW/cv-ip/ADC_LTC2308_FIFO)
 remain in the repository for the Cramps projects (DE0_Nano_SoC_Cramps,
 DE10_Nano_FB_Cramps), which use some of them as sources: their qsf files list
 HW/QuartusProjects/Common/adc_ltc2308.v,

@@ -121,7 +121,8 @@ if [ -z "$sha" ] && command -v git >/dev/null && git rev-parse --git-dir >/dev/n
 fi
 # Build time (reproducible builds): SOURCE_DATE_EPOCH if set, else the commit time of HEAD in a clean
 # git checkout, else none (the wall clock is used, as before). It is the time in the default build
-# id and the system ID timestamp (see after qsys-generate), so two builds of one commit are identical.
+# id and the system ID timestamp (see after qsys-generate), so two builds of one commit give an
+# identical .rbf (the .sof differs only in debug metadata, see README.md).
 # One line of the log names where the build time came from.
 epoch=${SOURCE_DATE_EPOCH:-}
 if [ -n "$epoch" ]; then
