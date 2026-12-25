@@ -102,6 +102,17 @@ signal prepdmratelatch: std_logic_vector (15 downto 0);
 signal pdmratelatchloadreq: std_logic;
 signal oldpdmratelatchloadreq: std_logic;
 signal olderpdmratelatchloadreq: std_logic;
+-- mksocfpga patch P5: load handshake (request/acknowledge) between clk and hclk
+signal pwmratelatchloadack: std_logic;
+signal oldpwmratelatchloadack: std_logic;
+signal olderpwmratelatchloadack: std_logic;
+signal nextpwmratelatch: std_logic_vector (15 downto 0);
+signal nextpwmratevalid: std_logic;
+signal pdmratelatchloadack: std_logic;
+signal oldpdmratelatchloadack: std_logic;
+signal olderpdmratelatchloadack: std_logic;
+signal nextpdmratelatch: std_logic_vector (15 downto 0);
+signal nextpdmratevalid: std_logic;
 signal prate: std_logic;
 
 
@@ -116,8 +127,12 @@ begin
 	begin
 		if rising_edge(hclk) then	  			-- 100 Mhz high speed clock
 			
-			if oldpwmratelatchloadreq = '1' and olderpwmratelatchloadreq = '1' then
+			if oldpwmratelatchloadreq = '1' and olderpwmratelatchloadreq = '1' and pwmratelatchloadack = '0' then -- P5
 				pwmratelatch <= prepwmratelatch;
+				pwmratelatchloadack <= '1';
+			end if;
+			if pwmratelatchloadack = '1' and olderpwmratelatchloadreq = '0' then
+				pwmratelatchloadack <= '0';
 			end if;
 			oldpwmratelatchloadreq	<= pwmratelatchloadreq;
 			olderpwmratelatchloadreq	<= oldpwmratelatchloadreq;
@@ -128,8 +143,12 @@ begin
 			end if;		-- old /= new
 			
 			
-			if oldpdmratelatchloadreq = '1' and olderpdmratelatchloadreq = '1' then
+			if oldpdmratelatchloadreq = '1' and olderpdmratelatchloadreq = '1' and pdmratelatchloadack = '0' then -- P5
 				pdmratelatch <= prepdmratelatch;
+				pdmratelatchloadack <= '1';
+			end if;
+			if pdmratelatchloadack = '1' and olderpdmratelatchloadreq = '0' then
+				pdmratelatchloadack <= '0';
 			end if;
 			oldpdmratelatchloadreq	<= pdmratelatchloadreq;
 			olderpdmratelatchloadreq	<= oldpdmratelatchloadreq;
@@ -144,22 +163,44 @@ begin
 		end if;  -- hclk
 
 		if rising_edge(clk) then	  -- 33/48/50 Mhz local bus clock
-			if pwmrateload = '1' then
+			if (pwmratelatchloadreq and olderpwmratelatchloadack) = '1' then -- P5
+				pwmratelatchloadreq <= '0';
+			end if;
+			if pwmrateload = '1' and (pwmratelatchloadreq or olderpwmratelatchloadack) = '1' then
+				nextpwmratelatch <= ibus;
+				nextpwmratevalid <= '1';
+			elsif pwmrateload = '1' then
  		   	prepwmratelatch <= ibus;
 				pwmratelatchloadreq	<= '1';
+				nextpwmratevalid <= '0';
+			elsif (nextpwmratevalid and not (pwmratelatchloadreq or olderpwmratelatchloadack)) = '1' then
+				prepwmratelatch <= nextpwmratelatch;
+				pwmratelatchloadreq <= '1';
+				nextpwmratevalid <= '0';
 			end if;				
-			if pdmrateload = '1' then
+			oldpwmratelatchloadack <= pwmratelatchloadack;
+			olderpwmratelatchloadack <= oldpwmratelatchloadack;
+			if (pdmratelatchloadreq and olderpdmratelatchloadack) = '1' then -- P5
+				pdmratelatchloadreq <= '0';
+			end if;
+			if pdmrateload = '1' and (pdmratelatchloadreq or olderpdmratelatchloadack) = '1' then
+				nextpdmratelatch <= ibus;
+				nextpdmratevalid <= '1';
+			elsif pdmrateload = '1' then
  		   	prepdmratelatch <= ibus;
 				pdmratelatchloadreq	<= '1';
+				nextpdmratevalid <= '0';
+			elsif (nextpdmratevalid and not (pdmratelatchloadreq or olderpdmratelatchloadack)) = '1' then
+				prepdmratelatch <= nextpdmratelatch;
+				pdmratelatchloadreq <= '1';
+				nextpdmratevalid <= '0';
 			end if;				
+			oldpdmratelatchloadack <= pdmratelatchloadack;
+			olderpdmratelatchloadack <= oldpdmratelatchloadack;
 		end if;  -- clk
 		
-		if olderpwmratelatchloadreq = '1' then	-- asyncronous request clear
-			pwmratelatchloadreq	<= '0';
-		end if;
-		if olderpdmratelatchloadreq = '1' then	-- asyncronous request clear
-			pdmratelatchloadreq	<= '0';
-		end if;
+		-- P5: no asynchronous request clear of pwmratelatchloadreq (cleared by the acknowledge on clk)
+		-- P5: no asynchronous request clear of pdmratelatchloadreq (cleared by the acknowledge on clk)
 		refcount <= count;
 		pdmrate <= prate;
 	end process;

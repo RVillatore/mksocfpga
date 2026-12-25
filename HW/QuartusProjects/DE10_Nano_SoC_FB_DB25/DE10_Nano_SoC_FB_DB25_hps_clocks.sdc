@@ -16,14 +16,18 @@
 create_clock -period 7.5 [get_pins -compatibility_mode *|fpga_interfaces|clocks_resets|h2f_user2_clk]
 
 # h2f_user2_clk comes from an HPS PLL and has no phase relation to the 50 MHz board clocks, so the
-# clklow <-> clkhigh crossings of HostMot2 are asynchronous. They are built for that (Mesa pwmrefh /
-# pwmpdmgenh): the bus side writes a pre-register and sets a request; clkhigh takes the request through
-# two flip-flops and loads the pre-register only when both are set; the request is then cleared
-# asynchronously from clkhigh. Instead of a cut, every crossing path is bounded to one clkhigh period
-# (7.5 ns): data launched with the request has then settled before the synchronised request loads it,
-# and the request clear stays local. No hold or removal requirement applies to these paths (the data
-# is quasi-static and the request is synchronised), hence the negative minimum. A set_clock_groups
-# -asynchronous would override these bounds, so it is not used.
+# clklow <-> clkhigh crossings of HostMot2 are asynchronous. They are built for that (pwmrefh /
+# pwmpdmgenh / dpwmpdmgenh with the request/acknowledge handshake of patch P5 in HW/hm2-mesa, same
+# change in HW/hm2): the bus side writes a pre-register and sets a request; clkhigh takes the
+# request through two flip-flops, loads the pre-register only when both are set and then sets an
+# acknowledge; the bus side takes the acknowledge through two flip-flops and only then clears the
+# request; clkhigh clears the acknowledge when the synchronised request is gone. The pre-register
+# changes only while request and acknowledge are both clear. Instead of a cut, every crossing path
+# is bounded to one clkhigh period (7.5 ns): data launched with the request has then settled before
+# the synchronised request loads it; the clkhigh -> clklow paths are the acknowledge levels into
+# their two-flop synchronisers. No hold requirement applies to these paths (the data is
+# quasi-static, request and acknowledge are synchronised), hence the negative minimum. A
+# set_clock_groups -asynchronous would override these bounds, so it is not used.
 set_max_delay -from [get_clocks FPGA_CLK1_50] -to [get_clocks *h2f_user2_clk] 7.5
 set_max_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] 7.5
 set_min_delay -from [get_clocks FPGA_CLK1_50] -to [get_clocks *h2f_user2_clk] -7.5
