@@ -15,16 +15,24 @@
 #   - held values: *|snap_hold[*] -> *|snap_out[*] (scanout_snap; the value is stable for at
 #     least two destination clocks before it is taken).
 # Instead of the related-clock analysis (whose closest edge pairs, e.g. 50 -> 130 MHz, are much
-# shorter than any clock period), every path into a synchroniser and every held-value path is
-# bounded to 5 ns: less than the shortest period (7.69 ns), so a Gray pointer has settled before
+# shorter than any clock period), every crossing path into a synchroniser and every held-value
+# path is bounded to 5 ns: less than the shortest period (7.69 ns), so a Gray pointer has settled before
 # the next value can follow and a held value well before it is taken. No hold requirement
 # applies to these paths (negative minimum). set_clock_groups -asynchronous is not used: it would
 # override the bounds.
 
 set so {*u_scanout|*}
 
-set_max_delay -to [get_keepers "${so}sync_meta*"] 5.0
-set_min_delay -to [get_keepers "${so}sync_meta*"] -5.0
+# Sources of the synchroniser inputs, all in another clock domain than their synchroniser:
+# scanout_snap request/acknowledge toggles (req, ack), FIFO Gray pointers (wgray, rgray), the
+# enable bit (ctrl_enable), the generator state (run_i, id_gray). The -from list keeps the
+# same-clock synchronous reset path (scanout_reset rst_q -> sync_meta) under the normal setup and
+# hold analysis.
+set cdc_src [get_keepers [list "${so}req" "${so}ack" "${so}wgray*" "${so}rgray*" \
+                               "${so}ctrl_enable" "${so}run_i" "${so}id_gray*"]]
+
+set_max_delay -from $cdc_src -to [get_keepers "${so}sync_meta*"] 5.0
+set_min_delay -from $cdc_src -to [get_keepers "${so}sync_meta*"] -5.0
 set_max_delay -from [get_keepers "${so}snap_hold*"] -to [get_keepers "${so}snap_out*"] 5.0
 set_min_delay -from [get_keepers "${so}snap_hold*"] -to [get_keepers "${so}snap_out*"] -5.0
 
