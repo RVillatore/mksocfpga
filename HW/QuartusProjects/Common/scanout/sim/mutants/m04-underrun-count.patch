@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Underruns shown but not counted.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_video.vhd
++++ b/scanout_video.vhd
+@@ -218,7 +218,7 @@
+                             sub <= sub + 1;
+                         end if;
+                     else
+-                        unders <= unders + 1;
++                        null;
+                     end if;
+                 elsif v >= V_ACTIVE or run_i = '0' then
+                     sub      <= 0;

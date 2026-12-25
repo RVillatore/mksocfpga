@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Reader: a restart waits for lost responses for ever.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_reader.vhd
++++ b/scanout_reader.vhd
+@@ -212,7 +212,7 @@
+                     active  <= '0';
+                     tmo     <= 0;
+                 elsif restart = '1' then
+-                    if ar_v = '0' and bu /= 0 and tmo = FLUSH_TIMEOUT - 1 then
++                    if false then
+                         -- give up on the outstanding responses: new epoch, counts cleared
+                         epoch <= epoch + 1;
+                         ob    := 0;

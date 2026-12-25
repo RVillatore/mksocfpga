@@ -1,0 +1,16 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Reader: address jumps by 4 KiB in the middle of a frame.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_reader.vhd
++++ b/scanout_reader.vhd
+@@ -203,6 +203,9 @@
+                 if ar_fire = '1' then
+                     ar_v <= '0';
+                     addr <= addr + BURST_BYTES;
++                    if bursts_left = FRAME_BURST / 2 then
++                        addr <= addr + BURST_BYTES + 4096;
++                    end if;
+                 end if;
+ 
+                 if frame_id /= cur_id then

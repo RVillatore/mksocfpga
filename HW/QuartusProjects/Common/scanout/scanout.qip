@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 MeLLo and contributors
+# Video scan-out block (scanout.vhd and its parts). Listed only by the display variant of a
+# project, never by the default build.
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) scanout_pkg.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) scanout_fifo.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) scanout_reader.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) scanout_video.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) scanout.vhd]

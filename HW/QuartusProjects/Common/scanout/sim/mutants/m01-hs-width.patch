@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Sync generator: HS one pixel short.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_video.vhd
++++ b/scanout_video.vhd
+@@ -90,7 +90,7 @@
+     constant H_TOTAL  : positive := H_ACTIVE + H_FP + H_SYNC + H_BP;
+     constant V_TOTAL  : positive := V_ACTIVE + V_FP + V_SYNC + V_BP;
+     constant HS_START : natural  := H_ACTIVE + H_FP;
+-    constant HS_END   : natural  := H_ACTIVE + H_FP + H_SYNC;
++    constant HS_END   : natural  := H_ACTIVE + H_FP + H_SYNC - 1;
+     constant VS_START : natural  := V_ACTIVE + V_FP;
+     constant VS_END   : natural  := V_ACTIVE + V_FP + V_SYNC;
+     constant PPW      : positive := 128 / BPP;
