@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Reader: responses of an older epoch are not dropped.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_reader.vhd
++++ b/scanout_reader.vhd
+@@ -137,7 +137,7 @@
+ 
+     ar_fire <= ar_v and arready;
+     r_fire  <= rvalid;                -- rready is always 1
+-    r_cur   <= rvalid when rid = cur_tag else '0';   -- a beat of the current epoch
++    r_cur   <= rvalid;   -- a beat of the current epoch
+     -- data of the current frame is written; data of an aborted frame or after a stop is dropped
+     accept  <= active and not restart and run;
+ 

@@ -6,7 +6,7 @@
 #
 # Usage:
 #   run-scanout.sh --questa-run PATH --work DIR [--ref REF] [--repo DIR] [--runs "NAME ..."]
-#                  [--generics "-GNAME=V ..."] [--label L] [--log FILE]
+#                  [--generics "-GNAME=V ..."] [--rtl-patch FILE] [--label L] [--log FILE]
 #
 #   --questa-run PATH  wrapper that runs a command with Questa: "PATH --work DIR -- CMD...", the
 #                      command running in DIR with vlib/vcom/vsim on the PATH
@@ -22,6 +22,9 @@
 #                        small32b1 64x16 mode, 32 bpp, burst 1, 4 outstanding, FIFO 16,
 #                                  pixel clock faster than in the other runs
 #   --generics G       extra vsim arguments for every run, e.g. "-GSEED=11"
+#   --rtl-patch FILE   apply this patch (paths a/<file>.vhd, b/<file>.vhd) to the RTL taken from
+#                      git before compiling; used for the deliberate bugs in mutants/ (the log
+#                      records the patch and its sha256)
 #   --log FILE         full log (default ./scanout-<label>-<UTC>.log)
 #
 # tb_scanout.vhd and sim.do are copied from the directory of this script (the log records its
@@ -37,14 +40,14 @@ die() { echo "run-scanout: $*" >&2; exit "${2:-1}"; }
 declare -A RUNG=(
     [vesa32]="-GBPP=32 -GBURST_LEN=16 -GFIFO_ADDR_BITS=9"
     [vesa16]="-GBPP=16 -GBURST_LEN=16 -GFIFO_ADDR_BITS=9"
-    [small32]="-GVESA_CHECK=false -GH_ACTIVE=64 -GH_FP=4 -GH_SYNC=8 -GH_BP=12 -GV_ACTIVE=16 -GV_FP=2 -GV_SYNC=3 -GV_BP=4 -GBPP=32 -GBURST_LEN=4 -GFIFO_ADDR_BITS=5 -GMEM_PS=7700 -GPIX_PS=15100 -GCSR_PS=19900 -GSEED=3"
-    [small16]="-GVESA_CHECK=false -GH_ACTIVE=64 -GH_FP=4 -GH_SYNC=8 -GH_BP=12 -GV_ACTIVE=16 -GV_FP=2 -GV_SYNC=3 -GV_BP=4 -GBPP=16 -GBURST_LEN=8 -GFIFO_ADDR_BITS=4 -GMEM_PS=7650 -GPIX_PS=15500 -GCSR_PS=20100 -GSEED=5"
-    [small32b1]="-GVESA_CHECK=false -GH_ACTIVE=64 -GH_FP=4 -GH_SYNC=8 -GH_BP=12 -GV_ACTIVE=16 -GV_FP=2 -GV_SYNC=3 -GV_BP=4 -GBPP=32 -GBURST_LEN=1 -GMAX_OUTSTANDING=4 -GFIFO_ADDR_BITS=4 -GMEM_PS=7700 -GPIX_PS=12100 -GMEM_LAT=12 -GSEED=9"
+    [small32]="-GVESA_CHECK=false -GH_ACTIVE=64 -GH_FP=4 -GH_SYNC=8 -GH_BP=12 -GV_ACTIVE=16 -GV_FP=2 -GV_SYNC=3 -GV_BP=4 -GBPP=32 -GBURST_LEN=4 -GFIFO_ADDR_BITS=5 -GMEM_PS=7700 -GPIX_PS=15100 -GCSR_PS=19900 -GFLUSH_TIMEOUT=512 -GSEED=3"
+    [small16]="-GVESA_CHECK=false -GH_ACTIVE=64 -GH_FP=4 -GH_SYNC=8 -GH_BP=12 -GV_ACTIVE=16 -GV_FP=2 -GV_SYNC=3 -GV_BP=4 -GBPP=16 -GBURST_LEN=8 -GFIFO_ADDR_BITS=4 -GMEM_PS=7650 -GPIX_PS=15500 -GCSR_PS=20100 -GFLUSH_TIMEOUT=512 -GSEED=5"
+    [small32b1]="-GVESA_CHECK=false -GH_ACTIVE=64 -GH_FP=4 -GH_SYNC=8 -GH_BP=12 -GV_ACTIVE=16 -GV_FP=2 -GV_SYNC=3 -GV_BP=4 -GBPP=32 -GBURST_LEN=1 -GMAX_OUTSTANDING=4 -GFIFO_ADDR_BITS=4 -GMEM_PS=7700 -GPIX_PS=12100 -GMEM_LAT=12 -GFLUSH_TIMEOUT=512 -GSEED=9"
 )
 ALL="vesa32 vesa16 small32 small16 small32b1"
 RTL="scanout_pkg scanout_fifo scanout_reader scanout_video scanout"
 
-qrun="" work="" ref=HEAD repo="" label="" log="" generics="" runs=$ALL
+qrun="" work="" ref=HEAD repo="" label="" log="" generics="" runs=$ALL rtlpatch=""
 while [ $# -gt 0 ]; do
     case $1 in
         --questa-run) [ $# -ge 2 ] || usage; qrun=$2; shift 2 ;;
@@ -53,6 +56,7 @@ while [ $# -gt 0 ]; do
         --repo) [ $# -ge 2 ] || usage; repo=$2; shift 2 ;;
         --runs) [ $# -ge 2 ] || usage; runs=$2; shift 2 ;;
         --generics) [ $# -ge 2 ] || usage; generics=$2; shift 2 ;;
+        --rtl-patch) [ $# -ge 2 ] || usage; rtlpatch=$(readlink -f "$2"); shift 2 ;;
         --label) [ $# -ge 2 ] || usage; label=$2; shift 2 ;;
         --log) [ $# -ge 2 ] || usage; log=$2; shift 2 ;;
         *) usage ;;
@@ -62,6 +66,7 @@ done
 [ -x "$qrun" ] || die "--questa-run $qrun is not executable" 2
 for r in $runs; do [ -n "${RUNG[$r]:-}" ] || die "unknown run '$r' (one of: $ALL)" 2; done
 [[ $generics =~ ^[-A-Za-z0-9_=\ ]*$ ]] || die "bad --generics '$generics'" 2
+[ -z "$rtlpatch" ] || [ -r "$rtlpatch" ] || die "--rtl-patch $rtlpatch not readable" 2
 [ -n "$repo" ] || repo=$(git -C "$here" rev-parse --show-toplevel)
 rev=$(git -C "$repo" rev-parse --verify --quiet "$ref^{commit}") || die "unknown ref $ref" 2
 rev=$(git -C "$repo" rev-parse --short "$rev")
@@ -81,8 +86,12 @@ trap 'rm -rf "$work"' EXIT
 for f in $RTL; do
     git -C "$repo" show "$rev:HW/QuartusProjects/Common/scanout/$f.vhd" > "$work/rtl/$f.vhd"
 done
+if [ -n "$rtlpatch" ]; then
+    patch -s -d "$work/rtl" -p1 --no-backup-if-mismatch < "$rtlpatch" || die "--rtl-patch does not apply" 2
+fi
 cp "$here/tb_scanout.vhd" "$here/sim.do" "$work/"
 {
+    [ -z "$rtlpatch" ] || { echo "run-scanout: RTL patched with $(basename "$rtlpatch") sha256 $(sha256sum < "$rtlpatch" | cut -c1-64):"; sed 's/^/run-scanout: | /' "$rtlpatch"; }
     echo "run-scanout: RTL at $rev ($ref), runs: $runs, extra generics: $generics"
     echo "run-scanout: testbench from $(git -C "$repo" describe --always --dirty 2>/dev/null)"
     (cd "$work" && sha256sum rtl/*.vhd tb_scanout.vhd sim.do)

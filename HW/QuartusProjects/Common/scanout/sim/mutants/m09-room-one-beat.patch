@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Room accounting counts an accepted burst as one beat.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_reader.vhd
++++ b/scanout_reader.vhd
+@@ -179,7 +179,7 @@
+                 ob := out_beats;
+                 bu := out_bursts;
+                 if ar_fire = '1' then
+-                    ob := ob + BURST_LEN;
++                    ob := ob + 1;
+                     bu := bu + 1;
+                 end if;
+                 if r_cur = '1' then

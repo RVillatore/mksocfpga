@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Reader: epoch not advanced at the release of a block reset.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_reader.vhd
++++ b/scanout_reader.vhd
+@@ -172,7 +172,7 @@
+                 if rst_d = '1' then
+                     -- first clock after the block reset: responses still on the way belong to
+                     -- requests from before it
+-                    epoch <= epoch + 1;
++                    null;
+                 end if;
+ 
+                 -- outstanding bookkeeping

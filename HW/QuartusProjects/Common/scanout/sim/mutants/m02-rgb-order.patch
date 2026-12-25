@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Pixel unpacking: red and blue swapped at 32 bpp.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_video.vhd
++++ b/scanout_video.vhd
+@@ -121,7 +121,7 @@
+     begin
+         p := word(idx * BPP + BPP - 1 downto idx * BPP);
+         if BPP = 32 then
+-            res := p(23 downto 0);
++            res := p(7 downto 0) & p(15 downto 8) & p(23 downto 16);
+         else
+             res := p(15 downto 11) & p(15 downto 13)          -- R
+                  & p(10 downto 5) & p(10 downto 9)            -- G

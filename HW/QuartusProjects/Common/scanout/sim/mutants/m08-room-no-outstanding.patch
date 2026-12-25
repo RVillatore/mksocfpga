@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): Room accounting ignores the outstanding beats.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_reader.vhd
++++ b/scanout_reader.vhd
+@@ -142,7 +142,7 @@
+     accept  <= active and not restart and run;
+ 
+     -- room for one more burst: FIFO contents (upper bound) + outstanding beats + BURST_LEN <= DEPTH
+-    room <= '1' when to_integer(fifo_wused) + out_beats + BURST_LEN <= DEPTH else '0';
++    room <= '1' when to_integer(fifo_wused) + BURST_LEN <= DEPTH else '0';
+ 
+     fifo_we    <= r_cur and accept;
+     fifo_wdata <= cur_id & sof_pend & rdata;

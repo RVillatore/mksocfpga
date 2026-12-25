@@ -1,0 +1,15 @@
+Deliberate bug for the testbench (must make tb_scanout fail): FIFO: write pointer crosses to the read side in binary instead of Gray code.
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (C) 2026 MeLLo and contributors
+
+--- a/scanout_fifo.vhd
++++ b/scanout_fifo.vhd
+@@ -99,7 +99,7 @@
+                     ram(to_integer(wbin(ADDR_BITS - 1 downto 0))) <= wdata;
+                     nb    := wbin + 1;
+                     wbin  <= nb;
+-                    wgray <= bin2gray(nb);
++                    wgray <= nb;
+                 end if;
+             end if;
+         end if;
