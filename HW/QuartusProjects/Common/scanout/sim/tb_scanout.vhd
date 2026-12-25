@@ -136,7 +136,7 @@ architecture sim of tb_scanout is
 
     -- scenario <-> models
     signal exp_base_next : unsigned(31 downto 0) := B0;   -- base of the next frame to start
-    signal tol_frame     : natural := 0;                  -- frame in which repeats are allowed
+    constant TOL_FRAME   : natural := 5;                  -- frame in which repeats are allowed
     signal stall         : boolean := false;              -- memory model: ARREADY held low
     signal err_inject    : boolean := false;              -- memory model: next beat SLVERR
     signal err_done      : boolean := false;
@@ -513,8 +513,9 @@ begin
                     frame_no := frame_no + 1;
                     cur_frame <= frame_no;
                     lines    := 0;
+                    cur_line <= 0;
                     base     := exp_base_next;
-                    tol      := (tol_frame = frame_no);
+                    tol      := (TOL_FRAME = frame_no);
                     n        := 0;
                     last_out := (others => '0');
                     reps     := 0;
@@ -719,7 +720,6 @@ begin
         -- S3 underrun in frame 5
         wait_pos(5, V_ACTIVE / 3);
         report "TB: S3 memory stall of " & integer'image(STALL_LINES) & " lines in frame 5";
-        tol_frame <= 5;
         stall <= true;
         pix_wait(STALL_LINES * H_TOTAL);
         stall <= false;
