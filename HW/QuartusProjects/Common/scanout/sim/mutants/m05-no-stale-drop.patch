@@ -4,7 +4,7 @@ Copyright (C) 2026 MeLLo and contributors
 
 --- a/scanout_video.vhd
 +++ b/scanout_video.vhd
-@@ -142,7 +142,6 @@
+@@ -148,7 +148,6 @@
      pix      <= to_rgb(fifo_rdata(127 downto 0), sub);
  
      pop <= '1' when (active = '1' and head_cur = '1' and sub = PPW - 1)

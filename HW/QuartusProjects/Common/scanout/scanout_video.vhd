@@ -116,10 +116,16 @@ architecture rtl of scanout_video is
     signal v_hs     : natural range 0 to V_TOTAL - 1;  -- line number counted from HS leading edges
 
     function to_rgb(word : std_logic_vector(127 downto 0); idx : natural) return std_logic_vector is
-        variable p   : std_logic_vector(BPP - 1 downto 0);
+        variable p   : std_logic_vector(31 downto 0) := (others => '0');
         variable res : std_logic_vector(23 downto 0);
     begin
-        p := word(idx * BPP + BPP - 1 downto idx * BPP);
+        -- pixel idx of the word, selected with constant slices (synthesis does not take a slice
+        -- whose position depends on a signal)
+        for i in 0 to PPW - 1 loop
+            if i = idx then
+                p(BPP - 1 downto 0) := word(i * BPP + BPP - 1 downto i * BPP);
+            end if;
+        end loop;
         if BPP = 32 then
             res := p(23 downto 0);
         else
