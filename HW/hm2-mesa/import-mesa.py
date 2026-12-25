@@ -4,7 +4,7 @@
 
 Run with ``python3 -I import-mesa.py --zip PATH [options]``.  Standard library only.
 
-What it does (plan/g4b-plan.md section 3):
+What it does:
 
   1. Reads the zip once, checks its SHA-256 against ``--sha256`` or the manifest's
      ``@sha256`` line (it refuses to run without an expected value and prints the

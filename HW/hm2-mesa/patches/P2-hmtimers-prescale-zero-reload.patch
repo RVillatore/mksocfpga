@@ -5,8 +5,8 @@ Machinekit's change (legacy HW/hm2/hmtimers.vhd:148, 2016-08-17) makes 0 behave 
 LinuxCNC clamps the prescale to >= 1 (linuxcnc src/hal/drivers/mesa-hostmot2/dpll.c:162-166)
 and writes it with the control word, so under LinuxCNC the DPLL timing is the same with or
 without this patch. It only changes the prescaler before the first control write. Kept as
-harmless compatibility with the legacy tree; it can be dropped after the G4b-4 simulation.
-Plan: plan/g4b-plan.md 1.2 K4, 3.3 P2.
+harmless compatibility with the legacy tree; it can be dropped once a simulation of the
+whole design has run without it.
 
 --- a/hmtimers.vhd
 +++ b/hmtimers.vhd

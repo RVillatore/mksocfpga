@@ -1,7 +1,7 @@
 # HW/hm2-mesa: current Mesa HostMot2 sources for the DE10-Nano build
 
 A second HostMot2 tree beside the legacy `HW/hm2/` (which stays as it is for the DE0-Nano,
-Cramps and Zynq projects). `build.sh` selects it with `HM2_TREE=mesa` (task G4b-3).
+Cramps and Zynq projects). `build.sh` selects it with `HM2_TREE=mesa`.
 
 | Path | What | Who writes it |
 |---|---|---|
@@ -27,4 +27,3 @@ means updating `@sha256`, `@last-modified` and `@etag` first. `--print-sha256` p
 A second run with the same inputs writes nothing. `--selftest` runs the built-in tests.
 
 Never edit `upstream/` by hand: add a patch to `patches/` or a file to `local/` and re-run.
-Plan: `plan/g4b-plan.md` section 3 of the DE10-Nano LinuxCNC project.

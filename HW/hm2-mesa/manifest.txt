@@ -1,14 +1,14 @@
 # manifest.txt - Mesa files imported by import-mesa.py into upstream/ (flat names, zip root).
 #
-# Source: Mesa's hostmot2.zip, fetched by task G4b-1 (artifacts/mesa/hostmot2/2026-10-28/).
-# Mesa publishes no checksum; the SHA-256 below is trust-on-first-use (G4b-1, 2026-12-23).
+# Source: Mesa's hostmot2.zip from the URL below, downloaded 2026-12-23.
+# Mesa publishes no checksum; the SHA-256 below is trust-on-first-use (2026-12-23).
 @url https://freeby.mesanet.com/software/parallel/hostmot2.zip
 @last-modified Wed, 28 Oct 2026 22:59:49 GMT
 @etag "61131f-65eee852a4b35"
 @sha256 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
 #
 # Top entity for the reachability report, and entities provided outside this tree:
-# SRL16E is the Altera shim HW/cv-megawizard/SRL16E.vhd (plan 3.3 L2).
+# SRL16E is the Altera shim HW/cv-megawizard/SRL16E.vhd.
 @top hostmot2
 @external-entity SRL16E
 #
@@ -20,7 +20,7 @@
 @unbound-entity SRLC32E IBUFDS
 #
 # File set: the source list of Mesa's fivei25.xise without PIN_*, *card*, *.ucf, Top*.vhd
-# and fixicap.vhd (Xilinx ICAP), plan/g4b-plan.md 3.1. The full set is kept on purpose so
+# and fixicap.vhd (Xilinx ICAP). The full set is kept on purpose so
 # that entities used only in inactive generate branches are present (Quartus behaviour
 # unverified); IMPORT-REPORT.md lists the files not reachable from HostMot2.
 adpram.vhd

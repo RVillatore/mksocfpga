@@ -5,14 +5,13 @@ generate adds "use ieee.numeric_std.all" in its own declarative part. Both packa
 UNSIGNED, so neither is directly visible there (VHDL LRM 12.4) and the constant
   constant shiftdiv : unsigned := (to_unsigned(integer(defaultdivisor),8));
 does not analyse in Questa (25.1std, -2008 and -93: vcom-1078 "Identifier unsigned is not
-directly visible", vcom-1604; task G4b-4, logs/runs/G4b-4/sim-try3.log). Quartus accepts it.
+directly visible", vcom-1604). Quartus accepts it.
 The constant feeds the xy2mod generic shiftdiv, declared as numeric_std unsigned(7 downto 0)
 (xy2mod.vhd:74), so the type and function are written as ieee.numeric_std.unsigned and
 ieee.numeric_std.to_unsigned. Same type and value as before; no logic change. The generate is
 not elaborated by our layouts (no XY2Mod module). A scan of all imported files found no other
 nested use clause (only hostmot2.vhd:3798-3799), and Questa analyses every other file of
 hm2_mesa.qip unchanged.
-Plan: plan/g4b-plan.md V-d (task G4b-4p).
 
 --- a/hostmot2.vhd
 +++ b/hostmot2.vhd
