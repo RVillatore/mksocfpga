@@ -2,8 +2,7 @@
 # Copyright (C) 2026 MeLLo and contributors
 #
 # Timing constraints of the display variant (build.sh with VARIANT=display), read after
-# DE10_Nano_SoC_FB_DB25.sdc and DE10_Nano_SoC_FB_DB25_hps_clocks.sdc. Not yet run through the
-# Timing Analyzer: check the reports of the first display build (see README.md, display variant).
+# DE10_Nano_SoC_FB_DB25.sdc and DE10_Nano_SoC_FB_DB25_hps_clocks.sdc.
 #
 # Clocks: derive_pll_clocks (project sdc) creates the two pll_lcd outputs, general[0] = outclk0
 # 130 MHz (scan-out read master, f2h_sdram0 port) and general[1] = outclk1 65 MHz (pixels,
@@ -13,13 +12,21 @@
 #   - two-flop synchronisers, first flop *|sync_meta[*] (single bits, FIFO Gray pointers, the
 #     two-bit frame-id Gray count),
 #   - held values: *|snap_hold[*] -> *|snap_out[*] (scanout_snap; the value is stable for at
-#     least two destination clocks before it is taken).
-# Instead of the related-clock analysis (whose closest edge pairs, e.g. 50 -> 130 MHz, are much
-# shorter than any clock period), every crossing path into a synchroniser and every held-value
-# path is bounded to 5 ns: less than the shortest period (7.69 ns), so a Gray pointer has settled before
-# the next value can follow and a held value well before it is taken. No hold requirement
-# applies to these paths (negative minimum). set_clock_groups -asynchronous is not used: it would
-# override the bounds.
+#     least two destination clocks after its request toggle reached the synchroniser).
+# The related-clock analysis would time these paths against the closest edge pair (e.g. 50 ->
+# 130 MHz), much shorter than any clock period, so it is replaced: set_max_delay 100 /
+# set_min_delay -100 on every crossing path. The values are not limits: in this Timing Analyzer
+# set_max_delay always includes the clock skew between the domains (the pll_lcd outputs reach
+# their registers about 5 ns later than FPGA_CLK1_50; in the first build a 5 ns bound failed
+# with 1.1 ns of data delay), and there is no data-path-only form. set_false_path is not used:
+# it would also remove the set_max_skew bounds below. What the block needs is bounded skew
+# within each value that crosses as several bits:
+#   - the bits of a FIFO Gray pointer or of the frame id must arrive within less than the
+#     shortest clock period (7.69 ns) of each other, so that at most one changing bit is in
+#     doubt;
+#   - the held value must arrive no later than its request toggle plus two destination clocks.
+# set_max_skew bounds each such group to 5 ns. The delay of a single-bit crossing (ctrl_enable,
+# run_i, the req/ack toggles) only adds latency.
 
 set so {*u_scanout|*}
 
@@ -31,10 +38,24 @@ set so {*u_scanout|*}
 set cdc_src [get_keepers [list "${so}req" "${so}ack" "${so}wgray*" "${so}rgray*" \
                                "${so}ctrl_enable" "${so}run_i" "${so}id_gray*"]]
 
-set_max_delay -from $cdc_src -to [get_keepers "${so}sync_meta*"] 5.0
-set_min_delay -from $cdc_src -to [get_keepers "${so}sync_meta*"] -5.0
-set_max_delay -from [get_keepers "${so}snap_hold*"] -to [get_keepers "${so}snap_out*"] 5.0
-set_min_delay -from [get_keepers "${so}snap_hold*"] -to [get_keepers "${so}snap_out*"] -5.0
+set_max_delay -from $cdc_src -to [get_keepers "${so}sync_meta*"] 100.0
+set_min_delay -from $cdc_src -to [get_keepers "${so}sync_meta*"] -100.0
+set_max_delay -from [get_keepers "${so}snap_hold*"] -to [get_keepers "${so}snap_out*"] 100.0
+set_min_delay -from [get_keepers "${so}snap_hold*"] -to [get_keepers "${so}snap_out*"] -100.0
+
+# Skew within each multi-bit crossing.
+set_max_skew -from [get_keepers "${so}scanout_fifo:fifo|wgray*"] \
+             -to [get_keepers "${so}scanout_fifo:fifo|scanout_sync:wptr_sync|sync_meta*"] 5.0
+set_max_skew -from [get_keepers "${so}scanout_fifo:fifo|rgray*"] \
+             -to [get_keepers "${so}scanout_fifo:fifo|scanout_sync:rptr_sync|sync_meta*"] 5.0
+set_max_skew -from [get_keepers "${so}scanout_video:video|id_gray*"] \
+             -to [get_keepers "${so}scanout_sync:id_sync|sync_meta*"] 5.0
+foreach snap {base_snap pix_snap mem_snap} {
+    set_max_skew -from [get_keepers [list "${so}scanout_snap:${snap}|snap_hold*" \
+                                          "${so}scanout_snap:${snap}|req"]] \
+                 -to [get_keepers [list "${so}scanout_snap:${snap}|snap_out*" \
+                                        "${so}scanout_snap:${snap}|scanout_sync:req_sync|sync_meta*"]] 5.0
+}
 
 # Reset: reset_n (HPS-to-FPGA reset) clears the per-domain reset flops asynchronously; their
 # release is synchronous (scanout_reset). The asynchronous clear is not a timed path.
