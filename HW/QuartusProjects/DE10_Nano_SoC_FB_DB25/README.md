@@ -127,7 +127,7 @@ IP's create_clock for it then matches nothing); a layout that uses it needs that
 
 `build.sh` writes `hm2_tree.qip` (included by the qsf) with the selected tree's qip files.
 
-### Display variant: VARIANT=display (not built yet)
+### Display variant: VARIANT=display (built, not checked on the board)
 
 An opt-in variant puts our own video scan-out block (`../Common/scanout`, design note and
 registers in `../Common/scanout/sim/README.md`) on the HDMI outputs. The standard build and its
@@ -153,14 +153,15 @@ design: HDMI_I2C_SCL/SDA stay released), a frame buffer in a reserved SDRAM regi
 and ENABLE set, the FPGA-to-SDRAM port released from reset by U-Boot, and a Linux
 `simple-framebuffer` node.
 
-Before the first display build (open points): `display/soc_system.v` uses the port names
-Platform Designer is expected to give the exported interfaces (`f2h_sdram0_data_*`,
-`display_csr_*`, `sdram_clk_clk`, `f2h_sdram0_clock_clk`); compare them with the generated
-`soc_system_display_core/synthesis/soc_system_display_core.v`. `display/display.sdc` bounds the
-clock-domain crossings of the block but does not yet constrain the HDMI outputs against
-HDMI_TX_CLK (needs the ADV7513 video input setup/hold times from its data sheet, see the file).
-Check the Timing Analyzer report of the 130 MHz and 65 MHz domains and the HPS SDRAM PHY hold
-slack after the build.
+First build (Quartus Prime Lite 25.1std, layout 4s6p1q_GPIO_GPIO_GPIO, 32 bpp, burst 16): it fits
+with about 300 ALMs, 850 registers and 6 M10K blocks more than the standard build of the same
+layout, and meets timing in all four corners. The closest paths are the HPS read responses
+(RID compare) into the FIFO fill level at 130 MHz; the HPS SDRAM PHY slack is the same as in the
+standard build. The generated system's port names match `display/soc_system.v`.
+`display/display.sdc` bounds the skew within each value that crosses clock domains as several
+bits (`set_max_skew`; see the file for why `set_max_delay` cannot bound these paths here). It
+does not yet constrain the HDMI outputs against HDMI_TX_CLK (needs the ADV7513 video input
+setup/hold times from its data sheet, see the file).
 
 ### Custom layout
 
