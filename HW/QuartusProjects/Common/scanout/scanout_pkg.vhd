@@ -16,8 +16,9 @@
 --                 copy stable until the destination has taken it, then takes the next copy
 --   scanout_reset the reset of one clock domain (asynchronous assertion, synchronous release)
 --
--- Constraint names: the first synchroniser flop is named sync_meta, the stable copy of
--- scanout_snap is named snap_hold (the display sdc bounds the paths into them).
+-- Constraint names (the display sdc uses them): the first synchroniser flop is sync_meta, the
+-- held copy of scanout_snap is snap_hold and the register that takes it is snap_out, the reset
+-- flops of scanout_reset are rst_meta and rst_q.
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -131,7 +132,7 @@ architecture rtl of scanout_snap is
     signal ack       : std_logic := '0';
     signal req_s     : std_logic_vector(0 downto 0);
     signal ack_s     : std_logic_vector(0 downto 0);
-    signal dout      : std_logic_vector(WIDTH - 1 downto 0) := (others => '0');
+    signal snap_out      : std_logic_vector(WIDTH - 1 downto 0) := (others => '0');
 begin
     ack_sync : entity work.scanout_sync
         port map (clk => src_clk, rst => src_rst, d(0) => ack, q => ack_s);
@@ -156,14 +157,14 @@ begin
         if rising_edge(dst_clk) then
             if dst_rst = '1' then
                 ack  <= '0';
-                dout <= (others => '0');
+                snap_out <= (others => '0');
             elsif req_s(0) /= ack then
-                dout <= snap_hold;
+                snap_out <= snap_hold;
                 ack  <= req_s(0);
             end if;
         end if;
     end process;
-    dst_data <= dout;
+    dst_data <= snap_out;
 end architecture rtl;
 
 -------------------------------------------------------------------------------------------------
