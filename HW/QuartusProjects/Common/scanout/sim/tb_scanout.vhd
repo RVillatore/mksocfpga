@@ -15,9 +15,11 @@
 --   * AXI3 memory model on the read port (mem_clk): accepts reads with random ARREADY gaps,
 --     returns each burst after MEM_LAT clocks with random RVALID gaps. The content of byte
 --     address a is a fixed hash of a (mem_byte), so every pixel of every frame buffer is known.
+--     RID is the ARID of the burst; bursts are answered in request order.
 --     Checks: ARSIZE 16 bytes, INCR, ARLEN = BURST_LEN - 1, ARID, address aligned to the burst
 --     size and inside one of the frame buffers used, no 4 KiB crossing, ARVALID held and ARADDR
---     stable until ARREADY, at most MAX_OUTSTANDING bursts outstanding, no write channel
+--     stable until ARREADY (not checked across the block reset of S10), at most MAX_OUTSTANDING
+--     bursts outstanding per ARID (each epoch has its own ID), no write channel
 --     activity, no read request before the first enable and none while stopped.
 --   * Video checker (pix_clk): timing against the mode generics (with VESA_CHECK the generics
 --     must be the VESA DMT 1024x768 at 60 Hz numbers and pix_clk 65 MHz +-0.5 %): DE run length,
@@ -39,6 +41,19 @@
 --       S6 one read response with SLVERR in frame 9: data still used, STATUS error count 1
 --       S7 registers: FRAMES = completed frames, UNDERRUNS = repeats seen by the checker,
 --          RUNNING; disable again, outputs idle
+--       S8 enable (B0); from frame 11 line V/3 the memory model accepts reads and never answers
+--          them; disable in frame 11 (frame completed, repeats allowed), answers back to normal,
+--          enable: the reader must give up on the lost reads (flush) and frame 12 is exact
+--       S9 from frame 13 line LATE_LINE two reads are answered LATE_CYC memory clocks late (all
+--          later answers wait behind them): frame 13 may repeat pixels, the reader flushes at
+--          the next frame start and must drop the late answers (old ID); frame 14 exact; STATUS
+--          shows 2 flushes, UNDERRUNS = repeats seen
+--       S10 block reset (reset_n) in the middle of a read burst in frame 15 while the memory
+--          model holds back the answers to the reads issued before it: registers back to reset
+--          values, outputs idle, no requests; enable with B1; 4 lines later the held answers
+--          (old ID) come, before those for frame 16; frame 16 exact, no flush, FRAMES 1
+--       The reader's outstanding counters are natural subtypes: a count below 0 would stop the
+--       simulation with a range error.
 -- Result line: "RESULT: PASS" when every check passed, else "RESULT: FAIL (<n> errors)".
 library ieee;
 use ieee.std_logic_1164.all;
@@ -65,6 +80,7 @@ entity tb_scanout is
         PIX_PS          : positive := 15384;    -- 65 MHz
         PIX_PHASE_PS    : natural  := 1300;
         MEM_LAT         : positive := 24;       -- memory clocks from AR accept to first beat
+        FLUSH_TIMEOUT   : positive := 16384;    -- DUT generic (mem clocks)
         SEED            : positive := 7
     );
 end entity tb_scanout;
@@ -136,11 +152,29 @@ architecture sim of tb_scanout is
 
     -- scenario <-> models
     signal exp_base_next : unsigned(31 downto 0) := B0;   -- base of the next frame to start
-    constant TOL_FRAME   : natural := 5;                  -- frame in which repeats are allowed
+    -- lines the reader runs ahead of the output (FIFO contents)
+    constant FIFO_LINES  : positive := (DEPTH + LINE_WORDS - 1) / LINE_WORDS;
+    -- S9: late responses come this many memory clocks after the request: more than the rest of
+    -- the frame after the late window (FIFO_LINES + 2 lines) plus FLUSH_TIMEOUT
+    constant LATE_CYC    : positive := (FIFO_LINES + 3) * H_TOTAL * PIX_PS / MEM_PS
+                                       + FLUSH_TIMEOUT + FLUSH_TIMEOUT / 2;
+    constant LATE_LINE   : natural := V_ACTIVE - FIFO_LINES - 2;   -- S9 late window start
+    constant LATE_BURSTS : positive := 2;
+    function is_tol(n : natural) return boolean is   -- frames in which repeats are allowed
+    begin
+        return n = 5 or n = 11 or n = 13;
+    end function;
     signal stall         : boolean := false;              -- memory model: ARREADY held low
     signal err_inject    : boolean := false;              -- memory model: next beat SLVERR
     signal err_done      : boolean := false;
     signal ar_allowed    : boolean := false;              -- read requests may appear
+    signal blackhole     : boolean := false;              -- S8: accepted reads never answered
+    signal late_req      : boolean := false;              -- S9: next reads answered late
+    signal late_done     : boolean := false;
+    signal mid_burst     : boolean := false;              -- S10: a burst is half delivered
+    signal r_hold        : boolean := false;              -- S10: no new R beats meanwhile
+    signal reset_window  : boolean := false;              -- S10: block reset in progress
+    signal ignore_vid    : boolean := false;              -- S10: video checks off
     signal expect_idle   : boolean := true;               -- video outputs must be idle
 
     -- checker -> scenario
@@ -208,7 +242,7 @@ begin
     dut : entity work.scanout
         generic map (
             BPP => BPP, BURST_LEN => BURST_LEN, MAX_OUTSTANDING => MAX_OUTSTANDING,
-            FIFO_ADDR_BITS => FIFO_ADDR_BITS, AXI_ID => 5,
+            FIFO_ADDR_BITS => FIFO_ADDR_BITS, AXI_ID => 5, FLUSH_TIMEOUT => FLUSH_TIMEOUT,
             H_ACTIVE => H_ACTIVE, H_FP => H_FP, H_SYNC => H_SYNC, H_BP => H_BP,
             V_ACTIVE => V_ACTIVE, V_FP => V_FP, V_SYNC => V_SYNC, V_BP => V_BP,
             HS_POL => '0', VS_POL => '0'
@@ -245,7 +279,11 @@ begin
         type time_arr is array (0 to QN - 1) of natural;
         variable q_addr  : addr_arr;
         variable q_time  : time_arr;
-        variable q_id    : std_logic_vector(7 downto 0);
+        type id_arr is array (0 to QN - 1) of std_logic_vector(7 downto 0);
+        type cnt_arr is array (0 to 255) of natural;
+        variable q_id    : id_arr;
+        variable id_out  : cnt_arr := (others => 0);   -- outstanding bursts per ARID
+        variable late_n  : natural := 0;
         variable q_head, q_tail, q_n : natural := 0;
         variable beat    : natural := 0;
         variable cyc     : natural := 0;
@@ -256,7 +294,6 @@ begin
         variable prev_a  : std_logic_vector(31 downto 0) := (others => '0');
         variable a       : unsigned(31 downto 0);
         variable errs    : natural := 0;
-        variable outst   : natural := 0;
         variable ar_cnt  : natural := 0;
         variable rv      : std_logic := '0';
         variable err_pending : boolean := false;
@@ -270,7 +307,6 @@ begin
         end procedure;
     begin
         s1 := SEED; s2 := SEED * 3 + 1;
-        q_id := (others => '0');
         loop
             wait until rising_edge(mem_clk);
             exit when done;
@@ -283,7 +319,7 @@ begin
             if bready /= '1' then
                 fail("BREADY not 1");
             end if;
-            if prev_v = '1' and prev_r = '0' then
+            if prev_v = '1' and prev_r = '0' and not reset_window then
                 if arvalid /= '1' then
                     fail("ARVALID dropped before ARREADY");
                 elsif araddr /= prev_a then
@@ -302,9 +338,10 @@ begin
                 beat := beat + 1;
                 if beat = BURST_LEN then
                     beat   := 0;
-                    q_head := (q_head + 1) mod QN;
                     q_n    := q_n - 1;
-                    outst  := outst - 1;
+                    id_out(to_integer(unsigned(q_id(q_head)))) :=
+                        id_out(to_integer(unsigned(q_id(q_head)))) - 1;
+                    q_head := (q_head + 1) mod QN;
                 end if;
                 rv := '0';
             end if;
@@ -317,21 +354,38 @@ begin
                 if arsize /= "100" then fail("ARSIZE not 16 bytes"); end if;
                 if arburst /= "01" then fail("ARBURST not INCR"); end if;
                 if to_integer(unsigned(arlen)) /= BURST_LEN - 1 then fail("ARLEN wrong"); end if;
-                if arid /= x"05" then fail("ARID wrong"); end if;
+                if arid(7 downto 4) /= x"5" then fail("ARID wrong"); end if;
                 if arlock /= "00" then fail("ARLOCK not normal"); end if;
                 if to_integer(a(11 downto 0)) mod (16 * BURST_LEN) /= 0 then fail("address not burst aligned"); end if;
                 if (to_integer(a(11 downto 0)) + 16 * BURST_LEN) > 4096 then fail("burst crosses 4 KiB"); end if;
                 if not (in_frame(a, B0) or in_frame(a, B1) or in_frame(a, B2)) then
                     fail("address outside the frame buffers: " & to_hstring(a));
                 end if;
-                q_addr(q_tail) := a;
-                q_time(q_tail) := cyc + MEM_LAT;
-                q_id   := arid;
-                q_tail := (q_tail + 1) mod QN;
-                q_n    := q_n + 1;
-                outst  := outst + 1;
-                if outst > MAX_OUTSTANDING then
-                    fail("more than MAX_OUTSTANDING bursts outstanding");
+                if blackhole then
+                    null;              -- S8: accepted and never answered
+                else
+                    q_addr(q_tail) := a;
+                    q_time(q_tail) := cyc + MEM_LAT;
+                    if late_req and late_n < LATE_BURSTS then
+                        -- S9: answered late; the queue is in order, so everything after waits
+                        q_time(q_tail) := cyc + LATE_CYC;
+                        late_n := late_n + 1;
+                        if late_n = LATE_BURSTS then
+                            late_done <= true;
+                        end if;
+                    end if;
+                    q_id(q_tail) := arid;
+                    q_tail := (q_tail + 1) mod QN;
+                    q_n    := q_n + 1;
+                    if q_n > QN - 1 then
+                        fail("memory model queue overflow");
+                    end if;
+                    id_out(to_integer(unsigned(arid))) := id_out(to_integer(unsigned(arid))) + 1;
+                    -- the limit holds per ID: after a flush the reader uses a new epoch (ID)
+                    -- while old reads may still be outstanding
+                    if id_out(to_integer(unsigned(arid))) > MAX_OUTSTANDING then
+                        fail("more than MAX_OUTSTANDING bursts outstanding with one ID");
+                    end if;
                 end if;
             end if;
             prev_v := arvalid;
@@ -347,7 +401,7 @@ begin
             end if;
 
             -- next R beat
-            if rv = '0' and q_n > 0 and cyc >= q_time(q_head) then
+            if rv = '0' and q_n > 0 and cyc >= q_time(q_head) and not r_hold then
                 uniform(s1, s2, rnd);
                 if rnd >= 0.2 then
                     rv := '1';
@@ -355,7 +409,7 @@ begin
             end if;
             if rv = '1' then
                 rdata <= mem_word(q_addr(q_head) + to_unsigned(16 * beat, 32));
-                rid   <= q_id;
+                rid   <= q_id(q_head);
                 if beat = BURST_LEN - 1 then rlast <= '1'; else rlast <= '0'; end if;
                 if err_inject and not err_done and not err_pending then
                     rresp <= "10";       -- SLVERR, once
@@ -369,6 +423,7 @@ begin
                 rresp <= "00";
             end if;
             rvalid <= rv;
+            mid_burst <= rv = '1' and (BURST_LEN < 3 or (beat >= 1 and beat <= BURST_LEN - 2));
         end loop;
         err_mem <= errs;
         wait;
@@ -425,8 +480,19 @@ begin
             wait until rising_edge(pix_clk);
             exit when done;
             t := t + 1;
-            if t <= 4 then
-                -- before the first clocks of the DUT's reset: outputs not yet defined
+            if t <= 4 or ignore_vid then
+                -- before the first clocks of the DUT's reset (outputs not yet defined), or
+                -- around a block reset in the middle of a frame (S10): no checks, frame state
+                -- forgotten
+                if ignore_vid then
+                    in_frm := false;
+                    lines := 0;
+                    have_prev_frame := false;
+                    sync_active := false;
+                    hs_since_de := 0;
+                    vs_seen_after_de := false;
+                    vs_lead := -1;
+                end if;
                 de_p := vid_de; hs_p := vid_hs; vs_p := vid_vs;
                 next;
             end if;
@@ -515,7 +581,7 @@ begin
                     lines    := 0;
                     cur_line <= 0;
                     base     := exp_base_next;
-                    tol      := (TOL_FRAME = frame_no);
+                    tol      := is_tol(frame_no);
                     n        := 0;
                     last_out := (others => '0');
                     reps     := 0;
@@ -682,7 +748,8 @@ begin
             & integer'image(V_ACTIVE) & " total " & integer'image(H_TOTAL) & "x"
             & integer'image(V_TOTAL) & ", clocks csr/mem/pix " & integer'image(CSR_PS) & "/"
             & integer'image(MEM_PS) & "/" & integer'image(PIX_PS) & " ps, stall "
-            & integer'image(STALL_LINES) & " lines";
+            & integer'image(STALL_LINES) & " lines, flush timeout " & integer'image(FLUSH_TIMEOUT)
+            & ", late answers " & integer'image(LATE_CYC) & " memory clocks";
 
         -- S0 reset
         reset_n <= '0';
@@ -774,7 +841,90 @@ begin
         ar_allowed  <= false;
         expect_idle <= true;
         pix_wait(4 * H_TOTAL);
-        expect(16#1C#, std_logic_vector(to_unsigned(10, 32)), "FRAMES at end");
+        expect(16#1C#, std_logic_vector(to_unsigned(10, 32)), "FRAMES after frame 10");
+
+        -- S8 responses withheld for good, then disable and enable
+        report "TB: S8 responses withheld for good in frame 11, disable, enable";
+        wr(16#10#, std_logic_vector(B0));
+        exp_base_next <= B0;
+        ar_allowed  <= true;
+        expect_idle <= false;
+        wr(16#0C#, x"00000001");
+        wait_pos(11, V_ACTIVE / 3);
+        blackhole <= true;
+        wait_pos(11, V_ACTIVE / 2);
+        wr(16#0C#, x"00000000");
+        wait until frames_done = 11;
+        pix_wait(H_TOTAL - H_ACTIVE + 2);
+        ar_allowed  <= false;
+        expect_idle <= true;
+        pix_wait(4 * H_TOTAL);
+        blackhole <= false;
+        ar_allowed  <= true;
+        expect_idle <= false;
+        wr(16#0C#, x"00000001");          -- frame 12 must be exact again
+
+        -- S9 late responses: answered after the reader has given up on them and restarted
+        wait_pos(13, LATE_LINE);
+        report "TB: S9 " & integer'image(LATE_BURSTS) & " reads answered " & integer'image(LATE_CYC)
+            & " memory clocks late, frame 13 line " & integer'image(LATE_LINE);
+        late_req <= true;
+        wait until late_done;
+        late_req <= false;
+        wait until frames_done = 14;
+        pix_wait(4 * H_TOTAL);
+        rd(16#14#, d);
+        if d(15 downto 8) /= x"02" or d(0) /= '1' then
+            fail("STATUS " & to_hstring(d) & ": expected RUNNING 1 and 2 flushes (S8, S9)");
+        else
+            report "CSR: STATUS flush count 2 ok";
+        end if;
+        expect(16#1C#, std_logic_vector(to_unsigned(14, 32)), "FRAMES after frame 14");
+        expect(16#18#, std_logic_vector(to_unsigned(repeats_total, 32)), "UNDERRUNS after frame 14 (= repeats seen)");
+
+        -- S10 block reset in the middle of a burst, responses keep coming after it
+        wait_pos(15, V_ACTIVE / 2);
+        report "TB: S10 block reset in the middle of a read burst in frame 15";
+        ignore_vid   <= true;
+        reset_window <= true;
+        wait until rising_edge(mem_clk) and mid_burst;
+        reset_n <= '0';
+        r_hold  <= true;          -- answers to the reads from before the reset come only later
+        wait for 200 ns;
+        ar_allowed   <= false;
+        reset_n <= '1';
+        pix_wait(4);
+        expect_idle <= true;
+        ignore_vid  <= false;
+        wait for 1 us;
+        reset_window <= false;
+        expect(16#0C#, x"00000000", "CTRL after block reset");
+        expect(16#10#, x"00000000", "FB_BASE after block reset");
+        expect(16#14#, x"00000000", "STATUS after block reset");
+        expect(16#18#, x"00000000", "UNDERRUNS after block reset");
+        expect(16#1C#, x"00000000", "FRAMES after block reset");
+        pix_wait(4 * H_TOTAL);
+        wr(16#10#, std_logic_vector(B1));
+        exp_base_next <= B1;
+        ar_allowed  <= true;
+        expect_idle <= false;
+        wr(16#0C#, x"00000001");          -- frame 16 must be exact
+        -- release the held answers in the vertical blanking before frame 16: the rest of the
+        -- interrupted burst and the other reads from before the reset come first (old ID) and
+        -- must be dropped, then the answers for frame 16
+        pix_wait(4 * H_TOTAL);
+        r_hold <= false;
+        wait until frames_done = 15;
+        pix_wait(4 * H_TOTAL);
+        expect(16#14#, x"00000001", "STATUS after frame 16 (RUNNING, no flush, no error)");
+        expect(16#1C#, x"00000001", "FRAMES after frame 16");
+        wr(16#0C#, x"00000000");
+        wait until frames_done = 16;
+        pix_wait(H_TOTAL - H_ACTIVE + 2);
+        ar_allowed  <= false;
+        expect_idle <= true;
+        pix_wait(4 * H_TOTAL);
+        expect(16#1C#, x"00000002", "FRAMES at end");
 
         done <= true;
         wait for 100 ns;

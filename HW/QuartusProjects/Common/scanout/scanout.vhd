@@ -31,8 +31,10 @@
 --   0x0C CTRL      RW  bit 0 ENABLE (0 after reset)
 --   0x10 FB_BASE   RW  frame buffer byte address; bits 11..0 read as 0 (4 KiB aligned).
 --                      Taken at the next frame start (start of vertical blanking).
---   0x14 STATUS    RO  bit 0 RUNNING (sync generator running), bits 31..16 count of read
---                      responses with an error (RRESP not OKAY), saturating
+--   0x14 STATUS    RO  bit 0 RUNNING (sync generator running), bits 15..8 count of flushes
+--                      (a frame start gave up waiting for outstanding read responses,
+--                      scanout_reader.vhd), saturating; bits 31..16 count of read responses
+--                      with an error (RRESP not OKAY), saturating
 --   0x18 UNDERRUNS RO  pixels shown again because the FIFO was empty, wraps
 --   0x1C FRAMES    RO  frames completed, wraps
 -- Status values are copies from their domains, a few microseconds old at most.
@@ -44,6 +46,9 @@
 -- fetched during that blanking. ENABLE 1 -> 0 lets the frame in progress finish (its active
 -- area), then the generator stops and no new reads are issued (reads already issued complete,
 -- their data is dropped).
+-- Lost or late read responses (port reset, block reset while reads are outstanding) do not hang
+-- the block: reads carry an epoch in ARID, old responses are dropped, and a frame start waits at
+-- most FLUSH_TIMEOUT mem_clk clocks for them (scanout_reader.vhd).
 -- Write channels of the AXI port are tied off (AWVALID = WVALID = 0, BREADY = 1).
 
 library ieee;
@@ -58,7 +63,8 @@ entity scanout is
         BURST_LEN       : positive := 16;
         MAX_OUTSTANDING : positive := 4;
         FIFO_ADDR_BITS  : positive := 9;
-        AXI_ID          : natural  := 0;
+        AXI_ID          : natural range 0 to 15 := 0;   -- ARID bits 7..4
+        FLUSH_TIMEOUT   : positive := 16384;            -- mem_clk clocks, 126 us at 130 MHz
         H_ACTIVE        : positive := 1024;
         H_FP            : positive := 24;
         H_SYNC          : positive := 136;
@@ -147,7 +153,7 @@ architecture rtl of scanout is
     signal rdata_q     : std_logic_vector(31 downto 0) := (others => '0');
     signal rvalid_q    : std_logic := '0';
     signal st_pix      : std_logic_vector(64 downto 0);   -- running, underruns, frames
-    signal st_mem      : std_logic_vector(15 downto 0);   -- error count
+    signal st_mem      : std_logic_vector(23 downto 0);   -- error count, flush count
 
     -- mem_clk
     signal base_mem    : std_logic_vector(19 downto 0);
@@ -157,6 +163,7 @@ architecture rtl of scanout is
     signal fifo_wdata  : std_logic_vector(130 downto 0);
     signal fifo_wused  : unsigned(FIFO_ADDR_BITS downto 0);
     signal err_count   : unsigned(15 downto 0);
+    signal flush_count : unsigned(7 downto 0);
 
     -- pix_clk
     signal enable_pix  : std_logic_vector(0 downto 0);
@@ -223,7 +230,7 @@ begin
                                                & std_logic_vector(to_unsigned(H_ACTIVE, 16));
                         when "011" => rdata_q <= (31 downto 1 => '0') & ctrl_enable;
                         when "100" => rdata_q <= fb_base & x"000";
-                        when "101" => rdata_q <= st_mem & (15 downto 1 => '0') & st_pix(64);
+                        when "101" => rdata_q <= st_mem & (7 downto 1 => '0') & st_pix(64);
                         when "110" => rdata_q <= st_pix(63 downto 32);
                         when others => rdata_q <= st_pix(31 downto 0);
                     end case;
@@ -249,8 +256,9 @@ begin
                   dst_clk => csr_clk, dst_rst => csr_rst, dst_data => st_pix);
 
     mem_snap : entity work.scanout_snap
-        generic map (WIDTH => 16)
-        port map (src_clk => mem_clk, src_rst => mem_rst, src_data => std_logic_vector(err_count),
+        generic map (WIDTH => 24)
+        port map (src_clk => mem_clk, src_rst => mem_rst,
+                  src_data => std_logic_vector(err_count) & std_logic_vector(flush_count),
                   dst_clk => csr_clk, dst_rst => csr_rst, dst_data => st_mem);
 
     -- pixel domain state into the memory domain
@@ -269,7 +277,8 @@ begin
             MAX_OUTSTANDING => MAX_OUTSTANDING,
             FIFO_ADDR_BITS  => FIFO_ADDR_BITS,
             FRAME_BEATS     => FRAME_BEATS,
-            AXI_ID          => AXI_ID
+            AXI_ID          => AXI_ID,
+            FLUSH_TIMEOUT   => FLUSH_TIMEOUT
         )
         port map (
             clk        => mem_clk,
@@ -284,6 +293,7 @@ begin
             arburst    => axi_arburst,
             arvalid    => axi_arvalid,
             arready    => axi_arready,
+            rid        => axi_rid,
             rdata      => axi_rdata,
             rresp      => axi_rresp,
             rlast      => axi_rlast,
@@ -292,7 +302,8 @@ begin
             fifo_we    => fifo_we,
             fifo_wdata => fifo_wdata,
             fifo_wused => fifo_wused,
-            err_count  => err_count
+            err_count  => err_count,
+            flush_count => flush_count
         );
 
     axi_arlock  <= "00";      -- normal access
