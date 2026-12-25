@@ -159,9 +159,12 @@ layout, and meets timing in all four corners. The closest paths are the HPS read
 (RID compare) into the FIFO fill level at 130 MHz; the HPS SDRAM PHY slack is the same as in the
 standard build. The generated system's port names match `display/soc_system.v`.
 `display/display.sdc` bounds the skew within each value that crosses clock domains as several
-bits (`set_max_skew`; see the file for why `set_max_delay` cannot bound these paths here). It
-does not yet constrain the HDMI outputs against HDMI_TX_CLK (needs the ADV7513 video input
-setup/hold times from its data sheet, see the file).
+bits (`set_max_skew`; see the file for why `set_max_delay` cannot bound these paths here).
+`build.sh` checks these bounds after each compile with `display/check_skew.tcl` (report
+`<board>_display.<layout>.skew.txt`) and stops, leaving no rbf, if a skew slack is negative or a
+skew constraint is ignored or has no path. The display sdc does not yet constrain the HDMI
+outputs against HDMI_TX_CLK (needs the ADV7513 video input setup/hold times from its data sheet,
+see the file).
 
 ### Custom layout
 

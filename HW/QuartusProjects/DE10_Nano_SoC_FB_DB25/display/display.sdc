@@ -26,7 +26,8 @@
 #     doubt;
 #   - the held value must arrive no later than its request toggle plus two destination clocks.
 # set_max_skew bounds each such group to 5 ns. The delay of a single-bit crossing (ctrl_enable,
-# run_i, the req/ack toggles) only adds latency.
+# run_i, the req/ack toggles) only adds latency. The Timing Analyzer summary has no max-skew
+# results: build.sh checks these bounds with display/check_skew.tcl after the compile.
 
 set so {*u_scanout|*}
 
