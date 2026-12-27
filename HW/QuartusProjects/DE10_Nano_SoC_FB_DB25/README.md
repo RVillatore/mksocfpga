@@ -51,8 +51,8 @@ Needs Quartus Prime Lite 25.1std with Cyclone V support (`QUARTUS_ROOTDIR` set, 
 `quartus_sh` on `PATH`) and Python 3 (`python3`, or the `quartus_py` that comes with Quartus).
 No other tools: git is optional (used for `build_sha` when building in a git checkout).
 
-    ./build.sh 4s6p1q_GPIO_GPIO_GPIO        # one layout
-    ./build.sh                              # every PIN file of the card
+    ./build.sh 4s6p1q_DPLL_GPIO_GPIO_GPIO   # one layout
+    ./build.sh                              # every PIN file of the card (all must pass "Required blocks")
 
 Optional environment: `FWID_BUILD_SHA` (commit recorded in the firmware ID, default
 `git rev-parse --short HEAD`, with `-dirty` for local changes), `BUILD_URL` (build id, default
@@ -166,9 +166,32 @@ skew constraint is ignored or has no path. The display sdc does not yet constrai
 outputs against HDMI_TX_CLK (needs the ADV7513 video input setup/hold times from its data sheet,
 see the file).
 
+### Required blocks
+
+Every layout built by `build.sh` must contain the blocks listed in `required-blocks.json`: the
+DPLL (`HM2DPLL`, 1 instance; the LinuxCNC `hm2_soc_ol` driver locks its servo thread to it),
+`WatchDog` 1, `IOPort` = the card's IOPorts, `LED` 1, `FWID` 1, and the IRQ logic enabled in the
+hostmot2 wrapper template (`UseIRQLogic => true`). Before anything is generated, `build.sh` runs
+`check_required_blocks.py` on every requested PIN file. A layout without a required block stops the
+build; the message names the block and the row to add. The PIN file's package must be
+`PIN_<name>`, as its file name. There is no switch to skip the check.
+
+One exception: the unchanged stock `PIN_4s6p1q_GPIO_GPIO_GPIO.vhd` of the legacy tree (its sha256 is
+in the list), standard variant only, may lack the DPLL, so the IDROM of socfpga-rbf 3.203 can still be
+reproduced. A changed copy, the Mesa-tree file of that name or the display variant gets no waiver.
+
+Layouts that fail the check: `PIN_G540_G540_GPIO_GPIO.vhd` and `PIN_7I77_7I76_GPIO_GPIO.vhd`
+(legacy) and the Mesa-tree `PIN_4s6p1q_GPIO_GPIO_GPIO.vhd`; `./build.sh` without arguments
+therefore stops on them. Use `4s6p1q_DPLL_GPIO_GPIO_GPIO` (or its `_ADC_` variant) instead, or add
+the DPLL row to a copy.
+
+The list is a copy of the one of the LinuxCNC board flow that uses this project; the
+machine-readable content (types, counts, design checks, the exception) must stay identical.
+
 ### Custom layout
 
-1. Copy a PIN file in `../../hm2/config/DE0_Nano_SoC_DB25/`, e.g. `PIN_G540_G540_GPIO_GPIO.vhd`,
+1. Copy a PIN file in `../../hm2/config/DE0_Nano_SoC_DB25/`, e.g. `PIN_4s6p1q_DPLL_GPIO_GPIO_GPIO.vhd`
+   (it has the required blocks, see above),
    to `PIN_<name>.vhd`, rename the package inside to `PIN_<name>` and edit `ModuleID` and
    `PinDesc` (4 connectors x 17 pins, 68 entries; the card constants are in
    `DE0_Nano_SoC_DB25_card.vhd`).
