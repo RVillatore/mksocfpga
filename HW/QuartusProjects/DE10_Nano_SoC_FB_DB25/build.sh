@@ -9,6 +9,8 @@
 # and .vhd: HW/hm2/config/DE0_Nano_SoC_DB25/PIN_4s6p1q_GPIO_GPIO_GPIO.vhd -> 4s6p1q_GPIO_GPIO_GPIO.
 # Without arguments every PIN file of the card is built. To make a custom layout, add a
 # PIN_<name>.vhd file to that directory (see README.md) and run ./build.sh <name>.
+# Every layout must contain the blocks of required-blocks.json (README.md "Required blocks"); it is
+# checked by check_required_blocks.py before anything is generated.
 #
 # Quartus: the tools are taken from $QUARTUS_ROOTDIR/bin and $QUARTUS_ROOTDIR/sopc_builder/bin
 # if QUARTUS_ROOTDIR is set, else from PATH. Python 3 is taken from python3, else from the
@@ -76,11 +78,13 @@ case $HM2_TREE in
         CONFIG_DIR="../../hm2/config/DE0_Nano_SoC_DB25"
         TREE_QIPS=("../../hm2/hm2_socfpga.qip" "$CONFIG_DIR/hm2_DE0_Nano_SoC_DB25.qip")
         CFG_TEMPLATE=hostmot2_cfg.vhd.in
+        CARD_FILE="$CONFIG_DIR/DE0_Nano_SoC_DB25_card.vhd"
         IDROMCONST=../../hm2/config/IDROMConst.vhd ;;
     mesa)
         CONFIG_DIR="../../hm2-mesa/config/DE10_Nano_SoC_FB_DB25"
         TREE_QIPS=("../../hm2-mesa/hm2_mesa_socfpga.qip" "$CONFIG_DIR/hm2_DE10_Nano_SoC_FB_DB25.qip")
         CFG_TEMPLATE=hostmot2_cfg_mesa.vhd.in
+        CARD_FILE="$CONFIG_DIR/DE10_Nano_SoC_FB_DB25_card.vhd"
         IDROMCONST=../../hm2-mesa/upstream/IDROMConst.vhd ;;
     *)
         echo "build.sh: HM2_TREE must be legacy or mesa, not '$HM2_TREE'" >&2; exit 1 ;;
@@ -128,6 +132,14 @@ for L in "${LAYOUTS[@]}"; do
     fi
     case $L in *[!A-Za-z0-9_]*) die "layout name '$L' must be a VHDL identifier" ;; esac
 done
+
+# ---- required blocks (required-blocks.json, README "Required blocks"): every layout is checked before
+# anything is generated; one that lacks a required block stops the build. No switch skips this.
+pins=()
+for L in "${LAYOUTS[@]}"; do pins+=("$CONFIG_DIR/PIN_$L.vhd"); done
+"${PY[@]}" ./check_required_blocks.py --tree "$HM2_TREE" --variant "${VARIANT:-none}" --cfg "$CFG_TEMPLATE" \
+    --card "$CARD_FILE" "${pins[@]}" \
+    || die "required-blocks check failed (see the ERROR lines above); nothing built"
 
 # ---- once per board: clean, firmware ID, Platform Designer system
 rm -rf db incremental_db "$QSYS" "$QSYS.sopcinfo" hps_isw_handoff .qsys_edit stamp
