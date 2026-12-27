@@ -4,7 +4,8 @@
 
 Every bitfile built from this project must contain the blocks of required-blocks.json (next to this file):
 module rows of the PIN file's ModuleID with exactly the listed instance count ("card" = IOPorts of the card
-file), and the design settings (a regular expression that must match the hostmot2 wrapper template, comments
+file; every row is read, a type may appear once and no row may follow an empty row, as hostmot2 counts
+instances from the last row of a type), and the design settings (a regular expression that must match the hostmot2 wrapper template, comments
 removed). One listed exception may lack the blocks it waives, and only those: the tree, the layout name, the
 variant, the whole module list (order and counts) and the sha256 of the PIN file must all match.
 
@@ -84,11 +85,16 @@ def load_list(path):
     return d
 
 
-ROW_RE = re.compile(r"\(\s*(\w+?)Tag\s*,\s*x\"([0-9A-Fa-f]{2})\"\s*,\s*(\w+)\s*,\s*x\"([0-9A-Fa-f]{2})\"", re.I)
+# (<Type>Tag, <version: x"vv" or a constant>, <clock tag>, x"<instances>", ...)
+ROW_RE = re.compile(r"\(\s*(\w+?)Tag\s*,\s*(x\"[0-9A-Fa-f]{2}\"|\w+)\s*,\s*(\w+)\s*,\s*x\"([0-9A-Fa-f]{2})\"\s*,", re.I)
 
 
 def pin_modules(text, path):
-    """(package name, [(type, instances)]) of a PIN file: the ModuleID rows up to the first NullTag row."""
+    """(package name, [(type or None for a NullTag row, instances)]) of a PIN file: every ModuleID row, in order.
+    A file with a VHDL-2008 block comment ("/*") is refused: this parser removes only "--" comments, and a row
+    inside a block comment must not count (fail closed)."""
+    if "/*" in text:
+        raise Error("%s: contains \"/*\" (a VHDL-2008 block comment); use \"--\" comments in PIN files" % path)
     t = strip_comments(text)
     m = re.search(r"\bpackage\s+PIN_(\w+)\s+is\b", t, re.I)
     if not m:
@@ -97,14 +103,31 @@ def pin_modules(text, path):
     m = re.search(r"\bModuleID\s*:\s*ModuleIDType\s*:=\s*\(", t, re.I)
     if not m:
         raise Error("%s: no ModuleID constant" % path)
-    end = t.find(";", m.end())
+    # the aggregate: split it into its top-level "( ... )" items; every item must be a row this parser reads
+    depth, start, items, i = 1, None, [], m.end()
+    while i < len(t) and depth > 0:
+        c = t[i]
+        if c == "(":
+            depth += 1
+            if depth == 2:
+                start = i
+        elif c == ")":
+            if depth == 2:
+                items.append(t[start:i + 1])
+            depth -= 1
+        elif depth == 1 and not (c.isspace() or c == ","):
+            raise Error("%s: ModuleID: unexpected %r between rows" % (path, c))
+        i += 1
+    if depth:
+        raise Error("%s: ModuleID: unbalanced parentheses" % path)
     rows = []
-    for r in ROW_RE.finditer(t, m.end(), end if end > 0 else len(t)):
+    for k, item in enumerate(items):
+        r = ROW_RE.match(item)
+        if not r:
+            raise Error("%s: ModuleID row %d not understood: %s" % (path, k, " ".join(item.split())[:80]))
         tag = r.group(1)
-        if tag.lower() == "null":
-            break
-        rows.append((tag, int(r.group(4), 16)))
-    if not rows:
+        rows.append((None if tag.lower() == "null" else tag, int(r.group(4), 16)))
+    if not [x for x in rows if x[0] is not None]:
         raise Error("%s: no module rows in ModuleID" % path)
     return name, rows
 
@@ -123,13 +146,29 @@ def check_layout(lst, tree, variant, cfg_text, io_ports, pin_path):
     if not (base.startswith("PIN_") and base.endswith(".vhd")):
         raise Error("%s: not a PIN_<name>.vhd file" % pin_path)
     name = base[4:-4]
-    pkg, rows = pin_modules(raw.decode("utf-8", "replace"), pin_path)
+    pkg, all_rows = pin_modules(raw.decode("utf-8", "replace"), pin_path)
     errs, notes = [], []
     if pkg != name:
         errs.append("%s declares package PIN_%s: the file name and the package must agree" % (base, pkg))
-    have = {}
-    for t, n in rows:
-        have.setdefault(t.lower(), n)
+    # hostmot2 (NumberOfModules) scans every ModuleID row, empty rows included, and the last row of a type sets
+    # its count; the IDROM readers (LinuxCNC) stop at the first empty row and take the first row of a type. A
+    # layout where the two differ is refused: a row after an empty row, or a type in two rows.
+    have, first, null_at, rows = {}, {}, None, []
+    for i, (t, n) in enumerate(all_rows):
+        if t is None:
+            null_at = i if null_at is None else null_at
+            continue
+        if null_at is not None:
+            errs.append("ModuleID row %d (%s x%d) follows the empty row %d: hostmot2 builds it, the IDROM readers "
+                        "never see it; remove the empty row" % (i, t, n, null_at))
+        k = t.lower()
+        if k in first:
+            errs.append("module type %s in ModuleID rows %d and %d: hostmot2 builds the count of the last row "
+                        "(%d), the IDROM readers use the first; keep one row" % (t, first[k], i, n))
+        else:
+            first[k] = i
+        have[k] = n
+        rows.append((t, n))
     waived = set()
     for e in lst["exceptions"]:
         if e["tree"] == tree and e["layout"] == name and variant in e["variants"]:

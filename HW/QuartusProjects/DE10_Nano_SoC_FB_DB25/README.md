@@ -174,7 +174,11 @@ DPLL (`HM2DPLL`, 1 instance; the LinuxCNC `hm2_soc_ol` driver locks its servo th
 hostmot2 wrapper template (`UseIRQLogic => true`). Before anything is generated, `build.sh` runs
 `check_required_blocks.py` on every requested PIN file. A layout without a required block stops the
 build; the message names the block and the row to add. The PIN file's package must be
-`PIN_<name>`, as its file name. There is no switch to skip the check.
+`PIN_<name>`, as its file name. Every ModuleID row is read: hostmot2 builds the count of the
+last row of a module type and also builds rows after an empty row, while the IDROM readers take
+the first row and stop at the first empty one. So a type in two rows, or a row after an empty
+row, stops the build. A PIN file that the check cannot read (a row it does not understand, or a
+`/* */` block comment) also stops it; use `--` comments. There is no switch to skip the check.
 
 One exception: the unchanged stock `PIN_4s6p1q_GPIO_GPIO_GPIO.vhd` of the legacy tree (its sha256 is
 in the list), standard variant only, may lack the DPLL, so the IDROM of socfpga-rbf 3.203 can still be
