@@ -12,9 +12,13 @@ This project uses the hm2 config files from the DE0_Nano_SoC_DB25 project folder
 ## Branch quartus-25.1: Quartus Prime Lite 25.1std
 
 This branch builds the project with Quartus Prime Lite 25.1std instead of Quartus 15.1.
-Only this project changes; the other boards are untouched. The hostmot2 core, the PIN files,
-the register map and the IDROM are unchanged (the IDROM of the 4s6p1q_GPIO_GPIO_GPIO build is
-word-for-word identical to the one in socfpga-rbf 3.203).
+Only this project's files change, except for two shared places in the legacy tree: the PWM load
+handshake in `../../hm2` and the DPLL row added to the PIN files in
+`../../hm2/config/DE0_Nano_SoC_DB25` (the DE0_Nano_SoC_DB25 project builds from the same files).
+The register map of the legacy tree is unchanged. Every stock layout now contains the HostMot2
+DPLL, so the IDROMs of the layouts that had none (`4s6p1q_GPIO_GPIO_GPIO`, `G540_G540_GPIO_GPIO`,
+`7I77_7I76_GPIO_GPIO`) differ from those of socfpga-rbf 3.203 by the DPLL module record, listed
+first; no pin changed.
 
 ### Changes against upstream
 
@@ -94,7 +98,7 @@ board clocks and the ADC pins) before the soc_system_core qip and
 `DE10_Nano_SoC_FB_DB25_hps_clocks.sdc` after it. Clocks: `FPGA_CLK1_50` (50 MHz) clocks the
 Avalon side (hm2reg_io, HPS bridges), the ADC block and the other fabric logic including hostmot2
 clklow, so the bus between hm2reg_io and hostmot2 is synchronous. The exceptions are hostmot2
-clkhigh (next sentence) and the two pll_lcd outputs: outclk1 (65 MHz) only drives the
+clkhigh (next sentence), hostmot2 clkmed (end of this section) and the two pll_lcd outputs: outclk1 (65 MHz) only drives the
 HDMI_TX_CLK pin, outclk0 (130 MHz) clocks the HPS `f2h_sdram0` port, which is enabled but has no
 master attached.
 `h2f_user2_clk` = hostmot2 clkhigh (PWM) is constrained at its real 133.33 MHz (the IP sdc's
@@ -108,8 +112,12 @@ four crossing bounds (the `set_max_delay` 7.5 and `set_min_delay` -7.5 values, o
 period) changed to the new period, and a rebuild. A
 build made for 7.5 ns is not checked against a shorter period and may fail it, and nothing in
 the build or on the board warns about the mismatch.
-hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0) is used by none of the current layouts (the
-IP's create_clock for it then matches nothing); a layout that uses it needs that checked.
+hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0, 100 MHz) clocks the SSerial processor, so it is
+used by the stock layouts with an SSerial module (`7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
+`7I77_7I76_GPIO_GPIO`) and by no other. Its crossings with `FPGA_CLK1_50` have no constraint of their own in
+the project's sdc files, and none of these layouts has been built and timed with Quartus 25.1std yet:
+check `.sta.summary` and these crossings at the first build. In the other layouts the IP's create_clock
+for it matches nothing.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
 
@@ -119,9 +127,9 @@ IP's create_clock for it then matches nothing); a layout that uses it needs that
 | | `legacy` (default) | `mesa` |
 |---|---|---|
 | sources | `../../hm2` (Mesa snapshot of 2016 with Machinekit changes) | `../../hm2-mesa/upstream` (current Mesa, imported by `../../hm2-mesa/import-mesa.py`) |
-| card + PIN files | `../../hm2/config/DE0_Nano_SoC_DB25/` | `../../hm2-mesa/config/DE10_Nano_SoC_FB_DB25/` (4s6p1q, 4s6p1q_DPLL) |
+| card + PIN files | `../../hm2/config/DE0_Nano_SoC_DB25/` | `../../hm2-mesa/config/DE10_Nano_SoC_FB_DB25/` (4s6p1q, 4s6p1q_DPLL, 4s6p1q_DPLL_ADC) |
 | wrapper template | `hostmot2_cfg.vhd.in` | `hostmot2_cfg_mesa.vhd.in` (firmware ID decoded in the wrapper) |
-| IDROM | identical to socfpga-rbf 3.203 for 4s6p1q | new register map (e.g. PWM at 0x4100), QCount v3, ClockHigh 133.33 MHz |
+| IDROM | register map of socfpga-rbf 3.203 | new register map (e.g. PWM at 0x4100), QCount v3, ClockHigh 133.33 MHz |
 
     HM2_TREE=mesa ./build.sh 4s6p1q_GPIO_GPIO_GPIO
 
@@ -153,7 +161,7 @@ design: HDMI_I2C_SCL/SDA stay released), a frame buffer in a reserved SDRAM regi
 and ENABLE set, the FPGA-to-SDRAM port released from reset by U-Boot, and a Linux
 `simple-framebuffer` node.
 
-First build (Quartus Prime Lite 25.1std, layout 4s6p1q_GPIO_GPIO_GPIO, 32 bpp, burst 16): it fits
+First build (Quartus Prime Lite 25.1std, layout 4s6p1q_GPIO_GPIO_GPIO before it had the DPLL, 32 bpp, burst 16): it fits
 with about 300 ALMs, 850 registers and 6 M10K blocks more than the standard build of the same
 layout, and meets timing in all four corners. The closest paths are the HPS read responses
 (RID compare) into the FIFO fill level at 130 MHz; the HPS SDRAM PHY slack is the same as in the
@@ -180,17 +188,17 @@ the first row and stop at the first empty one. So a type in two rows, or a row a
 row, stops the build. A PIN file that the check cannot read (a row it does not understand, or a
 `/* */` block comment) also stops it; use `--` comments. There is no switch to skip the check.
 
-One exception: the unchanged stock `PIN_4s6p1q_GPIO_GPIO_GPIO.vhd` of the legacy tree (its sha256 is
-in the list), standard variant only, may lack the DPLL, so the IDROM of socfpga-rbf 3.203 can still be
-reproduced. A changed copy, the Mesa-tree file of that name or the display variant gets no waiver.
-
-Layouts that fail the check: `PIN_G540_G540_GPIO_GPIO.vhd` and `PIN_7I77_7I76_GPIO_GPIO.vhd`
-(legacy) and the Mesa-tree `PIN_4s6p1q_GPIO_GPIO_GPIO.vhd`; `./build.sh` without arguments
-therefore stops on them. Use `4s6p1q_DPLL_GPIO_GPIO_GPIO` (or its `_ADC_` variant) instead, or add
-the DPLL row to a copy.
+The rule has no exceptions: it is the same for every layout, both HostMot2 trees and every variant,
+and all stock layouts of both trees pass it, so `./build.sh` without arguments no longer stops on the
+check. Passing the check says nothing about fit or timing: only the 4s6p1q family has been compiled with
+Quartus 25.1std so far. `G540_G540_GPIO_GPIO` and `7I77_7I76_GPIO_GPIO` have not been compiled with the
+DPLL row.
+`4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
+`4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
+are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
 
 The list is a copy of the one of the LinuxCNC board flow that uses this project; the
-machine-readable content (types, counts, design checks, the exception) must stay identical.
+machine-readable content (types, counts, design checks) must stay identical.
 
 ### Custom layout
 
