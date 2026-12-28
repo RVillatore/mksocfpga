@@ -18,7 +18,7 @@ handshake in `../../hm2` and the DPLL row added to the PIN files in
 The register map of the legacy tree is unchanged. Every stock layout now contains the HostMot2
 DPLL, so the IDROMs of the layouts that had none (`4s6p1q_GPIO_GPIO_GPIO`, `G540_G540_GPIO_GPIO`,
 `7I77_7I76_GPIO_GPIO`) differ from those of socfpga-rbf 3.203 by the DPLL module record, listed
-first; no pin changed.
+first; no pin changed. All layouts also differ in IDROM word 11, ClockHigh (see "PWM clock" below).
 
 ### Changes against upstream
 
@@ -45,6 +45,14 @@ first; no pin changed.
   132), and the hm2_soc_ol driver uses it only then (`adc=1`). In the other layouts a read of
   0x0300 returns the block's status (0x00000001 after reset) instead of hostmot2's 0, and a
   write to the page can start conversions on the ADC pins.
+- **PWM clock.** The IDROM word ClockHigh is 133333333 instead of 200000000, in both HostMot2 trees:
+  clkhigh is the HPS `h2f_user2_clock`, which the U-Boot handoff of the DE10-Nano sets to 800 MHz / 6.
+  LinuxCNC computes the PWM and PDM rates from this word, so with 200 MHz the outputs ran at 2/3 of
+  the requested frequency (a 20 kHz request gave 13.3 kHz; calculated from the clock settings, not measured). No logic
+  changes. The legacy tree sets the value in `hostmot2_cfg.vhd.in`, because its card file belongs to the
+  DE0_Nano_SoC_DB25 project too; that project is unchanged and still announces 200 MHz. In
+  `soc_system_core.qsys`, `S2FCLK_USER2CLK` = 3 is a divider count (800 MHz / (3+1) = 200 MHz, the 5 ns of
+  the generated IP sdc); it is not what the boards run, because U-Boot uses its own table (count 5).
 - **build.sh** runs the Quartus flow directly (the Makefile is not used) and writes, per
   layout, the compressed rbf, its sha256, the sof, timing/fit summaries and an IDROM listing
   (`../Common/idrom_list.py`).
@@ -114,10 +122,30 @@ build made for 7.5 ns is not checked against a shorter period and may fail it, a
 the build or on the board warns about the mismatch.
 hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0, 100 MHz) clocks the SSerial processor, so it is
 used by the stock layouts with an SSerial module (`7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
-`7I77_7I76_GPIO_GPIO`) and by no other. Its crossings with `FPGA_CLK1_50` have no constraint of their own in
-the project's sdc files, and none of these layouts has been built and timed with Quartus 25.1std yet:
-check `.sta.summary` and these crossings at the first build. In the other layouts the IP's create_clock
-for it matches nothing.
+`7I77_7I76_GPIO_GPIO`) and by no other. It comes from the HPS main PLL (1600 MHz / 16), so it has no phase relation to
+`FPGA_CLK1_50`. The hps_clocks sdc bounds each crossing path to one clkmed period (10 ns, the setup limit
+that also applied before) and releases hold; these lines act only when the clock is in the design. In the
+other layouts the IP's create_clock for it matches nothing. The HostMot2 source has no path between clkmed and
+clkhigh; no build has shown that, because no stock layout has both PWM (clkhigh) and SSerial (clkmed). For a layout
+with both, look for such paths in the timing report.
+
+**SSerial: crossings without a synchroniser.** The constraints bound the delay of the clklow <-> clkmed
+paths; they do not make them safe. `../../hm2/sserialwa.vhd` is Mesa's file, byte-identical to the one in
+machinekit/mksocfpga, and the lines concerned are the same in the current Mesa source (`../../hm2-mesa/upstream`).
+From reading it:
+
+- `hcommandreg`, written on the bus clock, drives the address of the firmware ROM's host port directly.
+  That ROM is a block RAM clocked by clkmed, so each command write can violate the setup or hold time of its
+  address registers. For writable block RAM that can corrupt the contents, even without a write enable.
+- the processor clears `hcommandreg` asynchronously, from clkmed. The host may be reading it at that moment, and the
+  clear also moves the ROM address. The timing analysis does not follow that path (through the asynchronous clear
+  to the ROM address) by default, so the 10 ns bound does not cover it.
+- `romwrena` (bit 14 of `hcommandreg`) reaches `syncromwrena` through one flip-flop, not two, and
+  `syncromwrena` is the reset of the processor.
+- `hdoorbell` is read by the processor through the operand register alone, one flip-flop, not two.
+
+Nothing of this is fixed here. The SSerial layouts have not been tested on hardware: decide about these crossings
+before relying on them.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
 
@@ -129,7 +157,7 @@ for it matches nothing.
 | sources | `../../hm2` (Mesa snapshot of 2016 with Machinekit changes) | `../../hm2-mesa/upstream` (current Mesa, imported by `../../hm2-mesa/import-mesa.py`) |
 | card + PIN files | `../../hm2/config/DE0_Nano_SoC_DB25/` | `../../hm2-mesa/config/DE10_Nano_SoC_FB_DB25/` (4s6p1q, 4s6p1q_DPLL, 4s6p1q_DPLL_ADC) |
 | wrapper template | `hostmot2_cfg.vhd.in` | `hostmot2_cfg_mesa.vhd.in` (firmware ID decoded in the wrapper) |
-| IDROM | register map of socfpga-rbf 3.203 | new register map (e.g. PWM at 0x4100), QCount v3, ClockHigh 133.33 MHz |
+| IDROM | register map of socfpga-rbf 3.203, ClockHigh 133.33 MHz (3.203: 200 MHz) | new register map (e.g. PWM at 0x4100), QCount v3, ClockHigh 133.33 MHz |
 
     HM2_TREE=mesa ./build.sh 4s6p1q_GPIO_GPIO_GPIO
 
@@ -190,9 +218,11 @@ row, stops the build. A PIN file that the check cannot read (a row it does not u
 
 The rule has no exceptions: it is the same for every layout, both HostMot2 trees and every variant,
 and all stock layouts of both trees pass it, so `./build.sh` without arguments no longer stops on the
-check. Passing the check says nothing about fit or timing: only the 4s6p1q family has been compiled with
-Quartus 25.1std so far. `G540_G540_GPIO_GPIO` and `7I77_7I76_GPIO_GPIO` have not been compiled with the
-DPLL row.
+check. Passing the check says nothing about fit or timing. Of the stock layouts of the legacy tree,
+`4s6p1q_DPLL_GPIO_GPIO_GPIO` (8,549 ALMs), `G540_G540_GPIO_GPIO` (9,137) and `7I77_7I76_GPIO_GPIO` (10,300; display
+variant 10,708) have been compiled with Quartus 25.1std on 2026-12-28 and meet timing; none of these builds has been
+run on a board. Not compiled then: `7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
+`A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
