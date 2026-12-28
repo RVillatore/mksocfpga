@@ -126,11 +126,13 @@ AR_FILE := $(AR_DIR)/$(basename $(firstword $(wildcard *.qpf)))_$(AR_TIMESTAMP).
 SOFTWARE_DIR := software
 PRELOADER_DIR := $(SOFTWARE_DIR)/preloader
 
+# scrub deletes every file that is not listed here: list all files of the repository
 AR_REGEX += \
 	Makefile ip readme.txt ds5 \
 	altera_avalon* *.qpf *.qsf *.sdc *.v *.sv *.vhd *.qsys *.tcl *.stp \
 	*.sed quartus.ini *.sof *.rbf *.sopcinfo *.jdi output_files \
 	hps_isw_handoff */*.svd */synthesis/*.svd *.dts *.dtb *.xml *.sh *.ipx *.in *.mif *.qip\
+	*.py *.json *.md display \
 	$(SOFTWARE_DIR)
 
 AR_FILTER_OUT += %_tb.qsys

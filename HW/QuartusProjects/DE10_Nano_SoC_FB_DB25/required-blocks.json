@@ -1,11 +1,12 @@
 {
- "format": "de10-required-blocks/2",
+ "format": "de10-required-blocks/3",
  "about": "Blocks every bitfile built from this project must contain (any PIN layout, either hm2 tree, any variant; no exceptions). Checked by build.sh with check_required_blocks.py before anything is generated. A copy of the list of the LinuxCNC hm2_soc_ol board flow that uses this project; the machine-readable content (types, counts, design checks) must stay identical there. See README.md 'Required blocks'.",
  "blocks": [
   {
    "type": "HM2DPLL",
    "instances": 1,
    "min_registers": 4,
+   "base_address": "HM2DPLLBaseRateAddr",
    "reason": "the LinuxCNC hm2_soc_ol driver locks its servo thread to the DPLL (sync=poll) and refuses to load without it; it needs at least 4 registers and a non-zero clock in the descriptor",
    "evidence": "LinuxCNC hm2_soc_ol(9), section WAIT-SYNC",
    "add": "add the module row (HM2DPLLTag, x\"00\", ClockLowTag, x\"01\", HM2DPLLBaseRateAddr&PadT, HM2DPLLNumRegs, x\"00\", HM2DPLLMPBitMask) as the first row of ModuleID, as in PIN_4s6p1q_DPLL_GPIO_GPIO_GPIO.vhd"
@@ -43,7 +44,8 @@
   {
    "id": "irq-logic",
    "file": "cfg",
-   "regex": "\\bUseIRQLogic\\s*=>\\s*true\\b",
+   "generic": "UseIRQLogic",
+   "value": "true",
    "reason": "the DPLL events reach the host through the HostMot2 IRQ logic; not visible in the IDROM",
    "evidence": "hostmot2.vhd (makeirqlogic: if UseIRQLogic generate)",
    "add": "set UseIRQLogic => true in the hostmot2 wrapper template of the hm2 tree (hostmot2_cfg.vhd.in / hostmot2_cfg_mesa.vhd.in)"
@@ -51,7 +53,8 @@
   {
    "id": "watchdog",
    "file": "cfg",
-   "regex": "\\bUseWatchDog\\s*=>\\s*true\\b",
+   "generic": "UseWatchDog",
+   "value": "true",
    "reason": "without it hostmot2 builds no watchdog, although the IDROM lists one",
    "evidence": "hostmot2.vhd (makewatchdog: if UseWatchDog generate)",
    "add": "set UseWatchDog => true in the hostmot2 wrapper template of the hm2 tree (hostmot2_cfg.vhd.in / hostmot2_cfg_mesa.vhd.in)"

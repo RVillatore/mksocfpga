@@ -6,9 +6,11 @@ Every bitfile built from this project must contain the blocks of required-blocks
 module rows of the PIN file's ModuleID with exactly the listed instance count ("card" = IOPorts of the card
 file; every row is read, a type may appear once and no row may follow an empty row, as hostmot2 counts
 instances from the last row of a type), for a block with min_registers a ClockLowTag or ClockHighTag and at
-least that many registers in its row (a literal, or a constant of IDROMConst.vhd, whose value is read), and the
-design settings (a regular expression that must match the hostmot2 wrapper template, comments removed). A
-VHDL-2008 block comment ("/*") in any of these files is refused. The rule is the same for every layout, tree and variant; there are
+least that many registers in its row (a literal, or a constant of IDROMConst.vhd, whose value is read), for a block
+with base_address that constant of IDROMConst.vhd as the base address (high byte), and the design settings (a
+generic that the hostmot2 wrapper template must set exactly once, to exactly the given value). A VHDL-2008 block
+comment ("/*") in any of these files is refused, and so is a PIN file that declares anything but the constants
+ModuleID and PinDesc. The rule is the same for every layout, tree and variant; there are
 no exceptions (--tree and --variant only name the build in the output).
 
 Usage: check_required_blocks.py --tree legacy|mesa --variant V --cfg TEMPLATE --card CARD_FILE
@@ -26,7 +28,7 @@ import os
 import re
 import sys
 
-FORMAT = "de10-required-blocks/2"
+FORMAT = "de10-required-blocks/3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -55,12 +57,19 @@ def read_vhdl(path):
     return text
 
 
-BLOCK_KEYS = {"type", "instances", "min_registers", "reason", "evidence", "add"}
-DESIGN_KEYS = {"id", "file", "regex", "reason", "evidence", "add"}
+BLOCK_KEYS = {"type", "instances", "min_registers", "base_address", "reason", "evidence", "add"}
+DESIGN_KEYS = {"id", "file", "generic", "value", "reason", "evidence", "add"}
+
+
+DECLARATION_RE = re.compile(r"\b(alias|attribute|component|file|function|group|procedure|signal|subtype|type|variable)\b", re.I)
 
 
 def in_range(n):
     return isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 255
+
+
+def is_name(s):
+    return isinstance(s, str) and re.fullmatch(r"[A-Za-z]\w*", s) is not None
 
 
 def texts(d, keys):
@@ -93,34 +102,50 @@ def load_list(path):
             raise Error("%s: block %s: instances must be 1..255 or \"card\"" % (path, b["type"]))
         if "min_registers" in b and not in_range(b["min_registers"]):
             raise Error("%s: block %s: min_registers must be 1..255" % (path, b["type"]))
+        if "base_address" in b and not is_name(b["base_address"]):
+            raise Error("%s: block %s: base_address must be the name of a constant" % (path, b["type"]))
         types.append(b["type"])
     if len(set(types)) != len(types):
         raise Error("%s: a block type is listed twice" % path)
     for x in d["design"]:
         if not texts(x, DESIGN_KEYS):
-            raise Error("%s: every design entry needs id, file, regex, reason, evidence and add" % path)
+            raise Error("%s: every design entry needs id, file, generic, value, reason, evidence and add" % path)
         extra = set(x) - DESIGN_KEYS
         if extra:
             raise Error("%s: design %s: unknown key(s) %s" % (path, x["id"], ", ".join(sorted(extra))))
         if x["file"] != "cfg":
             raise Error("%s: design %s: unknown file %r" % (path, x["id"], x["file"]))
-        try:
-            x["_rx"] = re.compile(x["regex"])
-        except re.error as e:
-            raise Error("%s: design %s: bad regex: %s" % (path, x["id"], e))
+        if not is_name(x["generic"]) or not is_name(x["value"]):
+            raise Error("%s: design %s: generic and value must be single words" % (path, x["id"]))
     return d
 
 
 # (<Type>Tag, <version: x"vv" or a constant>, <clock tag>, x"<instances>", <address>, <registers>, ...)
 ROW_RE = re.compile(r"\(\s*(\w+?)Tag\s*,\s*(?:x\"[0-9A-Fa-f]{2}\"|\w+)\s*,\s*(\w+)\s*,\s*x\"([0-9A-Fa-f]{2})\"\s*,"
-                    r"\s*[^,()]+,\s*(x\"[0-9A-Fa-f]{2}\"|\w+)\s*,", re.I)
-Row = collections.namedtuple("Row", "type instances clock registers")    # type None: an empty (NullTag) row
+                    r"\s*([^,()]+),\s*(x\"[0-9A-Fa-f]{2}\"|\w+)\s*,", re.I)
+Row = collections.namedtuple("Row", "type instances clock address registers")    # type None: an empty (NullTag) row
 CLOCK_TAGS = ("clocklowtag", "clockhightag")
+
+
+def check_declarations(t, path):
+    """A PIN file holds one package with the constants ModuleID and PinDesc and nothing else: a declaration of its own
+    would hide the constant of the same name in IDROMConst.vhd, so the rows would mean something else. t: the text
+    without comments."""
+    if len(re.findall(r"\bpackage\s+\w+\s+is\b", t, re.I)) != 1:
+        raise Error("%s: a PIN file must hold exactly one package" % path)
+    for m in re.finditer(r"\bconstant\b\s*([^:;]*)", t, re.I):
+        if m.group(1).strip().lower() not in ("moduleid", "pindesc"):
+            raise Error("%s: declares the constant %s: only ModuleID and PinDesc are allowed in a PIN file (another constant could "
+                            "hide one of IDROMConst.vhd)" % (path, m.group(1).strip()))
+    m = DECLARATION_RE.search(t)
+    if m:
+        raise Error("%s: contains a declaration (%s): only the constants ModuleID and PinDesc are allowed in a PIN file" % (path, m.group(1)))
 
 
 def pin_modules(text, path):
     """(package name, [Row]) of a PIN file: every ModuleID row, in order."""
     t = strip_comments(text)
+    check_declarations(t, path)
     m = re.search(r"\bpackage\s+PIN_(\w+)\s+is\b", t, re.I)
     if not m:
         raise Error("%s: no 'package PIN_<name> is'" % path)
@@ -151,7 +176,7 @@ def pin_modules(text, path):
         if not r:
             raise Error("%s: ModuleID row %d not understood: %s" % (path, k, " ".join(item.split())[:80]))
         tag = r.group(1)
-        rows.append(Row(None if tag.lower() == "null" else tag, int(r.group(3), 16), r.group(2), r.group(4)))
+        rows.append(Row(None if tag.lower() == "null" else tag, int(r.group(3), 16), r.group(2), r.group(4), r.group(5)))
     if not [x for x in rows if x.type is not None]:
         raise Error("%s: no module rows in ModuleID" % path)
     return name, rows
@@ -172,6 +197,40 @@ def byte_constants(text, path):
     if not out:
         raise Error("%s: no 8-bit constants found; not an IDROMConst.vhd?" % path)
     return out
+
+
+def strip_design(text):
+    """Text without "--" comments and with empty string literals, whichever starts first (a setting named in a string
+    does not count)."""
+    return re.sub(r"'\"'|\"[^\"\n]*\"|--[^\n]*", lambda m: "" if m.group()[0] == "-" else '""', text)
+
+
+def generic_set(text, name, value):
+    """True if the generic NAME is set exactly once in the VHDL text, to exactly VALUE (no expression)."""
+    t = strip_design(text)
+    return (len(re.findall(r"\b%s\s*=>" % name, t, re.I)) == 1
+            and re.search(r"\b%s\s*=>\s*%s\s*[,)]" % (name, value), t, re.I) is not None)
+
+
+def address(expr, consts):
+    """Value of a 16-bit base address, x"hhhh" or two 8-bit terms (constant or x"hh") joined with "&"; None if not known."""
+    m = re.fullmatch(r'x"([0-9A-Fa-f]{4})"', expr.strip(), re.I)
+    if m:
+        return int(m.group(1), 16)
+    terms = [e.strip() for e in expr.split("&")]
+    v = [int(e[2:4], 16) if re.fullmatch(r'x"[0-9A-Fa-f]{2}"', e, re.I) else consts.get(e.lower()) for e in terms]
+    return None if len(v) != 2 or None in v else v[0] << 8 | v[1]
+
+
+def check_address(b, row, consts):
+    """Error lines for a block with base_address: the driver uses the address of the row, the hardware the constant."""
+    want = consts.get(b["base_address"].lower())
+    if want is None:
+        return ["required block %s: IDROMConst.vhd has no 8-bit constant %s" % (b["type"], b["base_address"])]
+    if address(row.address, consts) != want << 8:
+        return ["required block %s: base address %s, must be %s&PadT (0x%04X)"
+                % (b["type"], " ".join(row.address.split()), b["base_address"], want << 8)]
+    return []
 
 
 def check_descriptor(b, row, consts):
@@ -231,10 +290,12 @@ def check_layout(lst, cfg_text, io_ports, consts, pin_path):
                         % (b["type"], row.instances, want, b["reason"]))
         if "min_registers" in b:
             errs += check_descriptor(b, row, consts)
+        if "base_address" in b:
+            errs += check_address(b, row, consts)
     for x in lst["design"]:
-        if not x["_rx"].search(strip_comments(cfg_text)):
-            errs.append("required setting %s missing in the hostmot2 wrapper template (%s); to add it: %s"
-                        % (x["id"], x["reason"], x["add"]))
+        if not generic_set(cfg_text, x["generic"], x["value"]):
+            errs.append("required setting %s missing in the hostmot2 wrapper template: %s => %s must be there exactly once, "
+                        "without an expression (%s); to add it: %s" % (x["id"], x["generic"], x["value"], x["reason"], x["add"]))
     return name, errs
 
 
@@ -245,7 +306,7 @@ def main(argv=None):
     p.add_argument("--variant", default="none")
     p.add_argument("--cfg", required=True, help="hostmot2 wrapper template of the tree")
     p.add_argument("--card", required=True, help="card file of the tree (IOPorts)")
-    p.add_argument("--idromconst", required=True, help="IDROMConst.vhd of the tree (register counts)")
+    p.add_argument("--idromconst", required=True, help="IDROMConst.vhd of the tree (register counts, base addresses)")
     p.add_argument("pins", nargs="+")
     a = p.parse_args(argv)
     try:
