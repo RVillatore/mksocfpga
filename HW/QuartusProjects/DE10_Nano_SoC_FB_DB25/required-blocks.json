@@ -13,8 +13,8 @@
   {
    "type": "WatchDog",
    "instances": 1,
-   "reason": "hostmot2 always builds the watchdog; the IDROM must describe it",
-   "evidence": "hostmot2.vhd (watchdog from generics)",
+   "reason": "the watchdog hostmot2 builds with UseWatchDog => true (design check watchdog); the IDROM must describe it",
+   "evidence": "hostmot2.vhd (makewatchdog: if UseWatchDog generate)",
    "add": "add the module row (WatchDogTag, x\"00\", ClockLowTag, x\"01\", WatchDogTimeAddr&PadT, WatchDogNumRegs, x\"00\", WatchDogMPBitMask)"
   },
   {
@@ -47,6 +47,14 @@
    "reason": "the DPLL events reach the host through the HostMot2 IRQ logic; not visible in the IDROM",
    "evidence": "hostmot2.vhd (makeirqlogic: if UseIRQLogic generate)",
    "add": "set UseIRQLogic => true in the hostmot2 wrapper template of the hm2 tree (hostmot2_cfg.vhd.in / hostmot2_cfg_mesa.vhd.in)"
+  },
+  {
+   "id": "watchdog",
+   "file": "cfg",
+   "regex": "\\bUseWatchDog\\s*=>\\s*true\\b",
+   "reason": "without it hostmot2 builds no watchdog, although the IDROM lists one",
+   "evidence": "hostmot2.vhd (makewatchdog: if UseWatchDog generate)",
+   "add": "set UseWatchDog => true in the hostmot2 wrapper template of the hm2 tree (hostmot2_cfg.vhd.in / hostmot2_cfg_mesa.vhd.in)"
   }
  ]
 }
