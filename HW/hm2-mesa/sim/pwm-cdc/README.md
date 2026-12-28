@@ -17,8 +17,7 @@ log records the `git describe --dirty` of that tree and the sha256 of both files
         --new-ref <commit> [--tree mesa|legacy] [--runs "7501:0 3001:0"] [--log <file>]
 
 `<questa wrapper>` is called as `<wrapper> --work <dir> -- <command>` and must run the command in
-`<dir>` with `vlib`, `vcom` and `vsim` available (in the DE10-Nano LinuxCNC project:
-`board/de10-nano/docker/de10-questa/run`, whose work directory must lie below its `QUESTA_WORK`).
+`<dir>` with `vlib`, `vcom` and `vsim` available.
 Each run is one `HCLK_PS:PHASE_PS` pair; the default set covers clkhigh 133.33 MHz with drift both
 ways (7501, 7499 ps) and fixed (7500 ps), 20 MHz (slower than clklow), 333 MHz and about clklow
 (19997 ps). One run at 7500 ps takes a few minutes.

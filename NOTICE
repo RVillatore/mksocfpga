@@ -109,8 +109,8 @@ The list is from a header scan of the zip's top-level .vhd files (first 80
 lines, no "disjunctive" text). The older copy in HW/hm2/ has the same kind of
 files without header: b32qcondmac.vhd, drqlogic.vhd, resroms.vhd, resrom.vhd,
 serialhm2.vhd, sslbpram.vhd, sslbprom.vhd, twidrom.vhd. The same applies to
-them (assumed Mesa dual licence; the maintainer decided on 2026-12-23
-that O2 applies to these 8 files too).
+them (assumed Mesa dual licence; decided by the maintainer 2026-12-23
+for these 8 files too).
 
 HW/hm2/idrom_tools.vhd has no header and is not in Mesa's current zip. It
 arrived in commit 5a61adf ("apply changes from work branch"). Its origin is
