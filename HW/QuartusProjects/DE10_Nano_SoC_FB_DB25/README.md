@@ -125,18 +125,27 @@ used by the stock layouts with an SSerial module (`7I76_7I76_7I76_7I76`, `7I76_7
 `7I77_7I76_GPIO_GPIO`) and by no other. It comes from the HPS main PLL (1600 MHz / 16), so it has no phase relation to
 `FPGA_CLK1_50`. The hps_clocks sdc bounds each crossing path to one clkmed period (10 ns, the setup limit
 that also applied before) and releases hold; these lines act only when the clock is in the design. In the
-other layouts the IP's create_clock for it matches nothing. No path exists between clkmed and clkhigh.
+other layouts the IP's create_clock for it matches nothing. The HostMot2 source has no path between clkmed and
+clkhigh; no build has shown that, because no stock layout has both PWM (clkhigh) and SSerial (clkmed). For a layout
+with both, look for such paths in the timing report.
 
 **SSerial: crossings without a synchroniser.** The constraints bound the delay of the clklow <-> clkmed
-paths; they do not make them safe. In `../../hm2/sserialwa.vhd` (a Mesa file, not changed here):
+paths; they do not make them safe. `../../hm2/sserialwa.vhd` is Mesa's file, byte-identical to the one in
+machinekit/mksocfpga, and the lines concerned are the same in the current Mesa source (`../../hm2-mesa/upstream`).
+From reading it:
 
 - `hcommandreg`, written on the bus clock, drives the address of the firmware ROM's host port directly.
   That ROM is a block RAM clocked by clkmed, so each command write can violate the setup or hold time of its
   address registers. For writable block RAM that can corrupt the contents, even without a write enable.
+- the processor clears `hcommandreg` asynchronously, from clkmed. The host may be reading it at that moment, and the
+  clear also moves the ROM address. The timing analysis does not follow that path (through the asynchronous clear
+  to the ROM address) by default, so the 10 ns bound does not cover it.
+- `romwrena` (bit 14 of `hcommandreg`) reaches `syncromwrena` through one flip-flop, not two, and
+  `syncromwrena` is the reset of the processor.
 - `hdoorbell` is read by the processor through the operand register alone, one flip-flop, not two.
-- the processor clears `hcommandreg` asynchronously while the host may be reading it.
 
-SSerial has not been tested on the board. Decide about these three before relying on it.
+Nothing of this is fixed here. The SSerial layouts have not been tested on hardware: decide about these crossings
+before relying on them.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
 
@@ -212,7 +221,8 @@ and all stock layouts of both trees pass it, so `./build.sh` without arguments n
 check. Passing the check says nothing about fit or timing. Of the stock layouts of the legacy tree,
 `4s6p1q_DPLL_GPIO_GPIO_GPIO` (8,549 ALMs), `G540_G540_GPIO_GPIO` (9,137) and `7I77_7I76_GPIO_GPIO` (10,300; display
 variant 10,708) have been compiled with Quartus 25.1std on 2026-12-28 and meet timing; none of these builds has been
-run on a board. The other two SSerial layouts and the A_Volkov one were not compiled then.
+run on a board. Not compiled then: `7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
+`A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).

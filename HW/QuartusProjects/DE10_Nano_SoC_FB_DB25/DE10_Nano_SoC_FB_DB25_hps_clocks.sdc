@@ -52,8 +52,9 @@ set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7
 # synchroniser".
 #
 # clkhigh <-> clkmed: HostMot2 has no path between them, and no constraint is set, on purpose: a path
-# added later is then analysed against the closest edges (2.5 ns) and fails the timing check, instead of
-# passing unnoticed.
+# added later is then analysed against the closest edges (2.5 ns). If it is slower than that it shows as
+# negative slack in <project>.<layout>.sta.summary; build.sh only prints a warning for that and still exits 0,
+# so read the summary. A short path can meet 2.5 ns and is then not reported at all.
 #
 # In a layout without SSerial nothing uses the clock, Quartus removes the pin and the IP sdc's
 # create_clock matches nothing: then there is nothing to constrain.
