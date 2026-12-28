@@ -5,9 +5,9 @@
 Every bitfile built from this project must contain the blocks of required-blocks.json (next to this file):
 module rows of the PIN file's ModuleID with exactly the listed instance count ("card" = IOPorts of the card
 file; every row is read, a type may appear once and no row may follow an empty row, as hostmot2 counts
-instances from the last row of a type), and the design settings (a regular expression that must match the hostmot2 wrapper template, comments
-removed). One listed exception may lack the blocks it waives, and only those: the tree, the layout name, the
-variant, the whole module list (order and counts) and the sha256 of the PIN file must all match.
+instances from the last row of a type), and the design settings (a regular expression that must match the
+hostmot2 wrapper template, comments removed). The rule is the same for every layout, tree and variant; there are
+no exceptions (--tree and --variant only name the build in the output).
 
 Usage: check_required_blocks.py --tree legacy|mesa --variant V --cfg TEMPLATE --card CARD_FILE
                                 [--list required-blocks.json] PIN_FILE...
@@ -18,13 +18,12 @@ No switch skips the check.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import re
 import sys
 
-FORMAT = "de10-required-blocks/1"
+FORMAT = "de10-required-blocks/2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -51,7 +50,10 @@ def load_list(path):
         raise Error("%s: not valid JSON: %s" % (path, e))
     if not isinstance(d, dict) or d.get("format") != FORMAT:
         raise Error("%s: format must be %r" % (path, FORMAT))
-    for k in ("blocks", "design", "exceptions"):
+    extra = set(d) - {"format", "about", "blocks", "design"}
+    if extra:
+        raise Error("%s: unknown key(s) %s" % (path, ", ".join(sorted(extra))))
+    for k in ("blocks", "design"):
         if not isinstance(d.get(k), list):
             raise Error("%s: %s must be a list" % (path, k))
     if not d["blocks"]:
@@ -73,15 +75,6 @@ def load_list(path):
             x["_rx"] = re.compile(x["regex"])
         except re.error as e:
             raise Error("%s: design %s: bad regex: %s" % (path, x["id"], e))
-    for e in d["exceptions"]:
-        if (not isinstance(e, dict) or not all(isinstance(e.get(k), str) and e[k] for k in ("tree", "layout", "reason"))
-                or not re.fullmatch(r"[0-9a-f]{64}", str(e.get("pin_sha256")))
-                or not isinstance(e.get("variants"), list) or not e["variants"]
-                or not isinstance(e.get("waive"), list) or not e["waive"]
-                or not isinstance(e.get("modules"), list) or not e["modules"]):
-            raise Error("%s: every exception needs tree, layout, variants, modules, waive, pin_sha256 and reason" % path)
-        if [w for w in e["waive"] if w not in types]:
-            raise Error("%s: exception %s waives a block that is not required" % (path, e["layout"]))
     return d
 
 
@@ -139,21 +132,21 @@ def card_ioports(text, path):
     return int(m.group(1))
 
 
-def check_layout(lst, tree, variant, cfg_text, io_ports, pin_path):
-    """-> (name, [error lines], [note lines])"""
+def check_layout(lst, cfg_text, io_ports, pin_path):
+    """-> (name, [error lines])"""
     raw = read(pin_path)
     base = os.path.basename(pin_path)
     if not (base.startswith("PIN_") and base.endswith(".vhd")):
         raise Error("%s: not a PIN_<name>.vhd file" % pin_path)
     name = base[4:-4]
     pkg, all_rows = pin_modules(raw.decode("utf-8", "replace"), pin_path)
-    errs, notes = [], []
+    errs = []
     if pkg != name:
         errs.append("%s declares package PIN_%s: the file name and the package must agree" % (base, pkg))
     # hostmot2 (NumberOfModules) scans every ModuleID row, empty rows included, and the last row of a type sets
     # its count; the IDROM readers (LinuxCNC) stop at the first empty row and take the first row of a type. A
     # layout where the two differ is refused: a row after an empty row, or a type in two rows.
-    have, first, null_at, rows = {}, {}, None, []
+    have, first, null_at = {}, {}, None
     for i, (t, n) in enumerate(all_rows):
         if t is None:
             null_at = i if null_at is None else null_at
@@ -168,29 +161,11 @@ def check_layout(lst, tree, variant, cfg_text, io_ports, pin_path):
         else:
             first[k] = i
         have[k] = n
-        rows.append((t, n))
-    waived = set()
-    for e in lst["exceptions"]:
-        if e["tree"] == tree and e["layout"] == name and variant in e["variants"]:
-            why = []
-            if [(t.lower(), n) for t, n in rows] != [(t.lower(), n) for t, n in e["modules"]]:
-                why.append("the module list differs from the listed one")
-            sha = hashlib.sha256(raw).hexdigest()
-            if sha != e["pin_sha256"]:
-                why.append("the PIN file sha256 %s is not the listed %s" % (sha, e["pin_sha256"]))
-            if why:
-                notes.append("NOTE    layout %s: exception for %s layout %s does not apply: %s"
-                             % (name, e["tree"], e["layout"], "; ".join(why)))
-            else:
-                waived = set(e["waive"])
-                notes.append("WARNING layout %s: %s missing, waived by the exception for %s layout %s (%s)"
-                             % (name, ", ".join(sorted(waived)), e["tree"], e["layout"], e["reason"]))
     for b in lst["blocks"]:
         want = io_ports if b["instances"] == "card" else b["instances"]
         n = have.get(b["type"].lower())
         if n is None:
-            if b["type"] not in waived:
-                errs.append("required block %s missing (%s); to add it: %s" % (b["type"], b["reason"], b["add"]))
+            errs.append("required block %s missing (%s); to add it: %s" % (b["type"], b["reason"], b["add"]))
         elif n != want:
             errs.append("required block %s: %d instance(s), must be %d (%s)" % (b["type"], n, want, b["reason"]))
     for x in lst["design"]:
@@ -199,7 +174,7 @@ def check_layout(lst, tree, variant, cfg_text, io_ports, pin_path):
                         % (x["id"], x["reason"], x["add"]))
         elif x["file"] != "cfg":
             errs.append("required setting %s: unknown file %r in the list" % (x["id"], x["file"]))
-    return name, errs, notes
+    return name, errs
 
 
 def main(argv=None):
@@ -215,14 +190,12 @@ def main(argv=None):
         lst = load_list(a.list)
         cfg = read(a.cfg).decode("utf-8", "replace")
         io_ports = card_ioports(read(a.card).decode("utf-8", "replace"), a.card)
-        results = [check_layout(lst, a.tree, a.variant or "none", cfg, io_ports, f) for f in a.pins]
+        results = [check_layout(lst, cfg, io_ports, f) for f in a.pins]
     except Error as e:
         print("check_required_blocks: %s" % e, file=sys.stderr)
         return 2
     bad = 0
-    for name, errs, notes in results:
-        for n in notes:
-            print(n)
+    for name, errs in results:
         for e in errs:
             print("ERROR   layout %s: %s" % (name, e))
         print("required blocks layout %s: %s [hm2 tree %s, variant %s]" % (name, "FAIL" if errs else "PASS", a.tree,
