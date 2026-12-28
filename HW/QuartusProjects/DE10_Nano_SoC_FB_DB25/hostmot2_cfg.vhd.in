@@ -109,7 +109,11 @@ begin
         UseWatchDog             => true,
         OffsetToModules         => 64,
         OffsetToPinDesc         => 448,
-        ClockHigh               => ClockHigh,
+        -- ClockHigh: IDROM word 11, from which LinuxCNC computes the PWM frequency. Set here, not taken from
+        -- the card file (200 MHz), which the DE0_Nano_SoC_DB25 project also uses: clkhigh of this project is
+        -- the HPS h2f_user2_clock, 800 MHz / 6 = 133.33 MHz under the U-Boot handoff of this board, as in the
+        -- card file of HW/hm2-mesa. Keep it a plain number: layout tools read it from this file.
+        ClockHigh               => 133333333,
         ClockMed                => ClockMed,
         ClockLow                => ClockLow,
         BoardNameLow            => BoardNameLow,
