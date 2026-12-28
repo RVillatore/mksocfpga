@@ -189,7 +189,10 @@ row, stops the build. A PIN file that the check cannot read (a row it does not u
 `/* */` block comment) also stops it; use `--` comments. There is no switch to skip the check.
 
 The rule has no exceptions: it is the same for every layout, both HostMot2 trees and every variant,
-and all stock layouts of both trees pass, so `./build.sh` without arguments builds them all.
+and all stock layouts of both trees pass it, so `./build.sh` without arguments no longer stops on the
+check. Passing the check says nothing about fit or timing: only the 4s6p1q family has been compiled with
+Quartus 25.1std so far. `G540_G540_GPIO_GPIO` and `7I77_7I76_GPIO_GPIO` have not been compiled with the
+DPLL row.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
