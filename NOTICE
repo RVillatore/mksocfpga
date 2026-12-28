@@ -1,9 +1,10 @@
 NOTICE
 ======
 
-This is a fork of Machinekit's mksocfpga (https://github.com/machinekit/mksocfpga,
-branch quartus-25.1 is the base of this work). It builds the FPGA bitfile for
-the Terasic DE10-Nano that LinuxCNC's hm2_soc_ol driver talks to.
+This is a fork of Machinekit's mksocfpga (https://github.com/machinekit/mksocfpga),
+based on its master, commit e27a23b; the work is on branch quartus-25.1. It
+builds the FPGA bitfile for the Terasic DE10-Nano that LinuxCNC's hm2_soc_ol
+driver talks to.
 
 This file records what is in the repository and under which terms, as far as
 the files themselves say. It is not legal advice. LICENSE explains the scheme.
@@ -20,8 +21,9 @@ files and changes: Copyright (C) 2026 MeLLo and contributors.
 ---------------------------------
 
 Where: HW/hm2-mesa/upstream/ (current Mesa sources, imported by
-HW/hm2-mesa/import-mesa.py) and, for the DE0-Nano, Cramps and Zynq projects,
-the older copy in HW/hm2/ (see 6).
+HW/hm2-mesa/import-mesa.py) and the older copy in HW/hm2/ (see 6), used by the
+DE0-Nano, Cramps and Zynq projects and, by default (HM2_TREE=legacy), by the
+DE10-Nano build.
 
 Source of HW/hm2-mesa/upstream/: https://freeby.mesanet.com/software/parallel/hostmot2.zip,
 Last-Modified Wed, 28 Oct 2026 22:59:49 GMT, ETag "61131f-65eee852a4b35",
@@ -325,8 +327,9 @@ Our changes to such a file (for example to a build.sh) are GPL-2.0-or-later
 -------------------------
 
 HW/hm2/ is the HostMot2 copy that mksocfpga carried before this fork. It is
-kept for the DE0-Nano, Cramps and Zynq projects. Compared with upstream
-mksocfpga master (e27a23b) the changes are: two added files in
+used by the DE0-Nano, Cramps and Zynq projects and is the default tree of the
+DE10-Nano build (HM2_TREE=legacy). Compared with upstream mksocfpga master
+(e27a23b) the changes are: two added files in
 config/DE0_Nano_SoC_DB25/, PIN_4s6p1q_DPLL_GPIO_GPIO_GPIO.vhd (commit 4074178,
 2026-12-21) and PIN_4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO.vhd (commit 2e2ccb0,
 2026-12-24), both with the copied Mesa dual-licence header; pwmrefh.vhd and

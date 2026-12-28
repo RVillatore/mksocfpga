@@ -10,8 +10,7 @@
 #                  [--label L] [--log FILE]
 #
 #   --questa-run PATH  wrapper that runs a command with Questa: "PATH --work DIR -- CMD...", the
-#                      command running in DIR with vlib/vcom/vsim on the PATH (for example the
-#                      DE10-Nano project's docker/de10-questa/run)
+#                      command running in DIR with vlib/vcom/vsim on the PATH
 #   --work DIR         new or empty working directory the wrapper accepts; deleted at the end
 #   --new-ref REF      commit whose PWM files are tested (library pwm_new)
 #   --orig-ref REF     commit with the Mesa originals (library pwm_orig, the reference); default

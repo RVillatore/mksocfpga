@@ -18,8 +18,8 @@
 --
 -- Contents:
 --   - soc_system: HPS (DDR3, Ethernet, SD, USB, UART, I2C, SPI, GPIO), the hm2reg bridge to
---     HostMot2, the 100/200 MHz HostMot2 clocks, LED/switch/key PIOs, the 65 MHz HDMI pixel
---     clock. The video outputs of the soc_system wrapper are held low (no framebuffer since the
+--     HostMot2, the 100 and 133.33 MHz HostMot2 clocks, LED/switch/key PIOs, the 65 MHz HDMI
+--     pixel clock. The video outputs of the soc_system wrapper are held low (no framebuffer since the
 --     Quartus 25.1 port, see README.md).
 --   - HostMot2 on the two 40-pin GPIO headers: 68 I/O (four DB25 headers of 17 pins) and four
 --     status LEDs. Interrupt request also on ARDUINO_IO(15).

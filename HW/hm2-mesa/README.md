@@ -1,7 +1,8 @@
 # HW/hm2-mesa: current Mesa HostMot2 sources for the DE10-Nano build
 
-A second HostMot2 tree beside the legacy `HW/hm2/` (which stays as it is for the DE0-Nano,
-Cramps and Zynq projects). `build.sh` selects it with `HM2_TREE=mesa`.
+A second HostMot2 tree beside the legacy `HW/hm2/`, which the DE0-Nano, Cramps and Zynq projects use and which
+is also the default of the DE10-Nano build. `HW/hm2/` has a few changes of its own: the PWM load handshake and
+the PIN files (NOTICE, section 6). The DE10-Nano `build.sh` selects this tree with `HM2_TREE=mesa`.
 
 | Path | What | Who writes it |
 |---|---|---|

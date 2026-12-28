@@ -213,14 +213,14 @@ Every layout built by `build.sh` must contain the blocks listed in `required-blo
 DPLL (`HM2DPLL`, 1 instance; the LinuxCNC `hm2_soc_ol` driver locks its servo thread to it),
 `WatchDog` 1, `IOPort` = the card's IOPorts, `LED` 1, `FWID` 1, and the IRQ logic and the watchdog enabled
 in the hostmot2 wrapper template (`UseIRQLogic => true`, `UseWatchDog => true`). The `HM2DPLL` row also needs
-`ClockLowTag` or `ClockHighTag` and at least 4 registers (`min_registers`), or the driver refuses it. Before anything is generated, `build.sh` runs
-`check_required_blocks.py` on every requested PIN file. A layout without a required block stops the
-build; the message names the block and the row to add. The PIN file's package must be
+`ClockLowTag` or `ClockHighTag` and at least 4 registers (`min_registers`), or the driver refuses it.
+Before anything is generated, `build.sh` runs `check_required_blocks.py` on every requested PIN file. A
+layout without a required block stops the build; the message names the block and the row to add. The PIN file's package must be
 `PIN_<name>`, as its file name. Every ModuleID row is read: hostmot2 builds the count of the
 last row of a module type and also builds rows after an empty row, while the IDROM readers take
 the first row and stop at the first empty one. So a type in two rows, or a row after an empty
-row, stops the build. A PIN file that the check cannot read (a row it does not understand) also stops it, and so does a
-`/* */` block comment in the PIN file, the card file, the wrapper template or `IDROMConst.vhd`; use `--`
+row, stops the build. A PIN file that the check cannot read (a row it does not understand) also stops
+it, and so does a `/* */` block comment in the PIN file, the card file, the wrapper template or `IDROMConst.vhd`; use `--`
 comments. There is no switch to skip the check.
 
 Only the output of `build.sh` is checked. The old Makefile refuses every goal except help, clean, scrub and the
