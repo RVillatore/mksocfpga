@@ -48,7 +48,8 @@ set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7
 # is then one clkmed period, which happens to be the right bound, but it rests on that phase, and the
 # hold and removal checks against a coincident edge mean nothing for these clocks. So, as for clkhigh:
 # each path is bounded to one clkmed period (10 ns), the setup limit is not relaxed, and hold is
-# released. The bound does not make a synchroniser: see README.md, SSerial.
+# released. The bound does not make a synchroniser: see README.md, "SSerial: crossings without a
+# synchroniser".
 #
 # clkhigh <-> clkmed: HostMot2 has no path between them, and no constraint is set, on purpose: a path
 # added later is then analysed against the closest edges (2.5 ns) and fails the timing check, instead of
