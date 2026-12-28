@@ -31,8 +31,9 @@
 -- A run: the start edge clears the sample buffer (not the last-word register), drops done and
 -- converts num samples; done rises when the last one is stored. A start edge during a run
 -- abandons it and begins a complete new run. Writing start = 0 does not abort a run (a run is
--- finite and then the converter idles). num = 0: done at once, no samples. The buffer holds the
--- first 8 samples of a run; with num > 8 the later samples are converted and not stored.
+-- finite and then the converter idles). num = 0: done at once, no samples. The buffer holds 8
+-- samples: while 8 unread samples are in it, further samples are converted and dropped. Reading
+-- during a run makes room again, so the samples can then have a gap; the channel tags stay correct.
 -- After reset: done = 1, num = 0, empty buffer, last word 0.
 --
 -- LTC2308 frame (one per sample, clk = 50 MHz, default generics):

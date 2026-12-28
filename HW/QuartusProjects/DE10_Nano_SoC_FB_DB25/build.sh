@@ -47,8 +47,9 @@
 #                                   stops the script and leaves no rbf for the layout
 #
 # Builds run one after another in this directory (Quartus cannot run two builds in the same
-# project directory). A layout that does not fit the device, or fails to compile, stops the
-# script with an error and leaves no rbf for it.
+# project directory). A layout that does not fit the device, fails to compile or fails a later
+# step (skew check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
+# sha256 or sof for it; its reports are kept.
 
 set -euo pipefail
 
@@ -138,7 +139,7 @@ done
 pins=()
 for L in "${LAYOUTS[@]}"; do pins+=("$CONFIG_DIR/PIN_$L.vhd"); done
 "${PY[@]}" ./check_required_blocks.py --tree "$HM2_TREE" --variant "${VARIANT:-none}" --cfg "$CFG_TEMPLATE" \
-    --card "$CARD_FILE" "${pins[@]}" \
+    --card "$CARD_FILE" --idromconst "$IDROMCONST" "${pins[@]}" \
     || die "required-blocks check failed (see the ERROR lines above); nothing built"
 
 # ---- once per board: clean, firmware ID, Platform Designer system
@@ -270,6 +271,15 @@ set_generation_id() {
 [ -z "$epoch" ] || set_generation_id "$epoch"
 
 # ---- per layout
+# The layout being built. Set until its last step is done: when the script ends before that, for
+# whatever reason, no bitfile of the layout stays behind (nor the assembler's own sof and rbf).
+unfinished=
+remove_unfinished() {
+    [ -n "$unfinished" ] || return 0
+    rm -f "${OUTPUTDIR:?}/${PROJECT:?}.${unfinished:?}".{rbf,rbf.sha256,sof} "${OUTPUTDIR:?}/${PROJECT:?}".{rbf,sof}
+    echo "build.sh: layout $unfinished not finished: no rbf or sof left for it" >&2
+}
+trap remove_unfinished EXIT
 pins_applied=0
 for L in "${LAYOUTS[@]}"; do
     echo "=== Building layout $L"
@@ -282,6 +292,7 @@ for L in "${LAYOUTS[@]}"; do
         echo "set_global_assignment -name VHDL_FILE $pinfile" >layout.qip
     fi
     out="$OUTPUTDIR/$PROJECT.$L"
+    unfinished=$L
     rm -f "$out".*
     clean_reports
     # The IDROM init file name carries a per-layout hash: remove the previous layout's.
@@ -310,10 +321,6 @@ for L in "${LAYOUTS[@]}"; do
         cat "$out.skew.txt"
     fi
 
-    quartus_cpf -c -o bitstream_compression=on "$OUTPUTDIR/$PROJECT.sof" "$out.rbf"
-    mv "$OUTPUTDIR/$PROJECT.sof" "$out.sof"
-    rm -f "$OUTPUTDIR/$PROJECT.rbf"    # the assembler's own rbf (GENERATE_RBF_FILE); ours is $out.rbf
-    (cd "$OUTPUTDIR" && sha256sum "$PROJECT.$L.rbf" > "$PROJECT.$L.rbf.sha256")
     for s in fit sta map; do cp "$OUTPUTDIR/$PROJECT.$s.summary" "$out.$s.summary"; done
     # Worst slack per clock and corner, from the Timing Analyzer report.
     sed -n '/; Multicorner Timing Analysis Summary/,/^$/p' "$OUTPUTDIR/$PROJECT.sta.rpt" > "$out.timing.txt" || true
@@ -324,6 +331,13 @@ for L in "${LAYOUTS[@]}"; do
         || die "layout $L: expected one IDROM init file db/$PROJECT.ram0_IDROM_*.hdl.mif, found ${#mifs[@]}"
     mif=${mifs[0]}
     "${PY[@]}" ../Common/idrom_list.py --idromconst "$IDROMCONST" --hex "$out.idrom.hex" "$mif" > "$out.idrom.txt"
+
+    # The bitfile comes last, after every check of the layout.
+    quartus_cpf -c -o bitstream_compression=on "$OUTPUTDIR/$PROJECT.sof" "$out.rbf"
+    mv "$OUTPUTDIR/$PROJECT.sof" "$out.sof"
+    rm -f "$OUTPUTDIR/$PROJECT.rbf"    # the assembler's own rbf (GENERATE_RBF_FILE); ours is $out.rbf
+    (cd "$OUTPUTDIR" && sha256sum "$PROJECT.$L.rbf" > "$PROJECT.$L.rbf.sha256")
+    unfinished=
 
     if grep -qE '^Slack +: +-' "$out.sta.summary"; then
         echo "build.sh: warning: layout $L: timing requirements not met, see $out.sta.summary" >&2

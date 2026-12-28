@@ -98,8 +98,13 @@ Output in `output_files/`: `DE10_Nano_SoC_FB_DB25.<layout>.rbf` (compressed, loa
 `.map.summary`, `.timing.txt`. One layout takes about 16 minutes on 8 cores (fitter 10 minutes) and about 4 GB of RAM
 (Quartus peak virtual memory 3.6 GB).
 
-A layout that does not fit the device stops the build with an error and no rbf. Timing
+A layout that does not fit the device, or fails any later step, stops the build with an error and leaves no
+rbf, sha256 or sof for that layout. Timing
 violations of the analysed clocks give a warning; read `.sta.summary`.
+
+Not covered: apart from the ADC and JTAG pins, no I/O pin has an input or output delay constraint. That is all
+HostMot2 I/O on GPIO_0/GPIO_1 (step/dir, encoders, SSerial, ...), the HDMI pins, ARDUINO_IO(15), KEY, SW and LED, so "meets timing"
+says nothing about the timing at these pins.
 
 What the timing analysis covers: the qsf lists the project SDC (`DE10_Nano_SoC_FB_DB25.sdc`,
 board clocks and the ADC pins) before the soc_system_core qip and
@@ -206,15 +211,24 @@ see the file).
 
 Every layout built by `build.sh` must contain the blocks listed in `required-blocks.json`: the
 DPLL (`HM2DPLL`, 1 instance; the LinuxCNC `hm2_soc_ol` driver locks its servo thread to it),
-`WatchDog` 1, `IOPort` = the card's IOPorts, `LED` 1, `FWID` 1, and the IRQ logic enabled in the
-hostmot2 wrapper template (`UseIRQLogic => true`). Before anything is generated, `build.sh` runs
-`check_required_blocks.py` on every requested PIN file. A layout without a required block stops the
-build; the message names the block and the row to add. The PIN file's package must be
+`WatchDog` 1, `IOPort` = the card's IOPorts, `LED` 1, `FWID` 1, and the IRQ logic and the watchdog enabled
+in the hostmot2 wrapper template (`UseIRQLogic => true`, `UseWatchDog => true`). The `HM2DPLL` row also needs
+`ClockLowTag` or `ClockHighTag` and at least 4 registers (`min_registers`), or the driver refuses it, and the
+DPLL's own base address (`base_address`), or the driver writes to another module.
+Before anything is generated, `build.sh` runs `check_required_blocks.py` on every requested PIN file. A
+layout without a required block stops the build; the message names the block and the row to add. The PIN file's package must be
 `PIN_<name>`, as its file name. Every ModuleID row is read: hostmot2 builds the count of the
 last row of a module type and also builds rows after an empty row, while the IDROM readers take
 the first row and stop at the first empty one. So a type in two rows, or a row after an empty
-row, stops the build. A PIN file that the check cannot read (a row it does not understand, or a
-`/* */` block comment) also stops it; use `--` comments. There is no switch to skip the check.
+row, stops the build. A PIN file that the check cannot read (a row it does not understand) also stops
+it, and so does a `/* */` block comment in the PIN file, the card file, the wrapper template or `IDROMConst.vhd`; use `--`
+comments. A PIN file may declare only the constants `ModuleID` and `PinDesc`: another declaration could hide a
+constant of `IDROMConst.vhd`. There is no switch to skip the check.
+
+Only the output of `build.sh` is checked. The old Makefile refuses every goal except help, clean, scrub and the
+two editors; a compile started by hand in the Quartus GUI is not checked.
+The check and the Makefile guard stop accidental use, not deliberate overrides (an edited `required-blocks.json`, make
+variables set on the command line).
 
 The rule has no exceptions: it is the same for every layout, both HostMot2 trees and every variant,
 and all stock layouts of both trees pass it, so `./build.sh` without arguments no longer stops on the

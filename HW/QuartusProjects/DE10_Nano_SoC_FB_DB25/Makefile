@@ -10,9 +10,13 @@
 SHELL := /bin/bash
 
 # Branch quartus-25.1: this is the Quartus 15.1 flow and does not build with Quartus Prime 25.1std
-# (it creates no layout.qip and calls the Python 2 genfwid.py). Use ./build.sh <layout>.
-ifneq ($(filter all sof rbf create_rbf qsys_compile quartus_compile,$(MAKECMDGOALS)),)
-$(error Not supported on branch quartus-25.1: use ./build.sh <layout>)
+# (it creates no layout.qip and calls the Python 2 genfwid.py). Use ./build.sh <layout>: only build.sh
+# checks the required blocks (README.md). Every goal that is not listed here is refused, because most of
+# them lead to a compile (pgm, preloader, output_files/*.rbf, ...) or load an unchecked bitfile.
+ALLOWED_GOALS := default help help-init help-targets help-fini clean scrub scrub_clean qsys_edit quartus_edit
+REFUSED_GOALS := $(filter-out $(ALLOWED_GOALS),$(MAKECMDGOALS))
+ifneq ($(REFUSED_GOALS),)
+$(error $(REFUSED_GOALS): not supported on branch quartus-25.1: use ./build.sh <layout>)
 endif
 
 .SUFFIXES: # Delete the default suffixes
@@ -122,11 +126,13 @@ AR_FILE := $(AR_DIR)/$(basename $(firstword $(wildcard *.qpf)))_$(AR_TIMESTAMP).
 SOFTWARE_DIR := software
 PRELOADER_DIR := $(SOFTWARE_DIR)/preloader
 
+# scrub deletes every file that is not listed here: list all files of the repository
 AR_REGEX += \
 	Makefile ip readme.txt ds5 \
 	altera_avalon* *.qpf *.qsf *.sdc *.v *.sv *.vhd *.qsys *.tcl *.stp \
 	*.sed quartus.ini *.sof *.rbf *.sopcinfo *.jdi output_files \
 	hps_isw_handoff */*.svd */synthesis/*.svd *.dts *.dtb *.xml *.sh *.ipx *.in *.mif *.qip\
+	*.py *.json *.md display \
 	$(SOFTWARE_DIR)
 
 AR_FILTER_OUT += %_tb.qsys
