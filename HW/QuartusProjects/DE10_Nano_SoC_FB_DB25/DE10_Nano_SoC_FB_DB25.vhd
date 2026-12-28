@@ -411,8 +411,8 @@ begin
     end process heartbeat;
 
     ---------------------------------------------------------------------------------------------
-    -- HostMot2. Clocks: clklow = clk50 (the bridge clock), clkmed = HPS user clock 0 (unused by
-    -- these layouts), clkhigh = HPS user clock 2 (133.33 MHz under our U-Boot handoff).
+    -- HostMot2. Clocks: clklow = clk50 (the bridge clock), clkmed = HPS user clock 0 (100 MHz, used
+    -- by SSerial only), clkhigh = HPS user clock 2 (133.33 MHz under our U-Boot handoff).
     -- I/O: per 40-pin header, connector bits 0..17 serve DB25 header P2 and bits 18..35 header
     -- P3. Of each 18 bits, 17 are HostMot2 I/O and one (bit 1 or 19) is a HostMot2 status LED.
     -- Keep the form of the "-- GPIO_x -- DB25-Pn" lines and the "-- PIN n" comments (DB25 pin of

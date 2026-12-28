@@ -98,7 +98,7 @@ board clocks and the ADC pins) before the soc_system_core qip and
 `DE10_Nano_SoC_FB_DB25_hps_clocks.sdc` after it. Clocks: `FPGA_CLK1_50` (50 MHz) clocks the
 Avalon side (hm2reg_io, HPS bridges), the ADC block and the other fabric logic including hostmot2
 clklow, so the bus between hm2reg_io and hostmot2 is synchronous. The exceptions are hostmot2
-clkhigh (next sentence) and the two pll_lcd outputs: outclk1 (65 MHz) only drives the
+clkhigh (next sentence), hostmot2 clkmed (end of this section) and the two pll_lcd outputs: outclk1 (65 MHz) only drives the
 HDMI_TX_CLK pin, outclk0 (130 MHz) clocks the HPS `f2h_sdram0` port, which is enabled but has no
 master attached.
 `h2f_user2_clk` = hostmot2 clkhigh (PWM) is constrained at its real 133.33 MHz (the IP sdc's
@@ -112,8 +112,12 @@ four crossing bounds (the `set_max_delay` 7.5 and `set_min_delay` -7.5 values, o
 period) changed to the new period, and a rebuild. A
 build made for 7.5 ns is not checked against a shorter period and may fail it, and nothing in
 the build or on the board warns about the mismatch.
-hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0) is used by none of the current layouts (the
-IP's create_clock for it then matches nothing); a layout that uses it needs that checked.
+hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0, 100 MHz) clocks the SSerial processor, so it is
+used by the stock layouts with an SSerial module (`7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
+`7I77_7I76_GPIO_GPIO`) and by no other. Its crossings with `FPGA_CLK1_50` have no constraint of their own in
+the project's sdc files, and none of these layouts has been built and timed with Quartus 25.1std yet:
+check `.sta.summary` and these crossings at the first build. In the other layouts the IP's create_clock
+for it matches nothing.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
 
