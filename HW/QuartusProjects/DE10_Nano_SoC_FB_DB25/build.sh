@@ -326,7 +326,7 @@ for L in "${LAYOUTS[@]}"; do
     # Passes with a note when the layout has no SSerial.
     quartus_sta -t check_sserial.tcl "$PROJECT" "$out.sserial.txt" \
         || die "layout $L: smart-serial clock crossing check failed, see $out.sserial.txt"
-    cat "$out.sserial.txt"
+    [ ! -r "$out.sserial.txt" ] || cat "$out.sserial.txt"
 
     for s in fit sta map; do cp "$OUTPUTDIR/$PROJECT.$s.summary" "$out.$s.summary"; done
     # Worst slack per clock and corner, from the Timing Analyzer report.

@@ -62,13 +62,15 @@ grep -v '^ *--' "$work/sslbprom.vhd" | grep -oE 'x"[0-9A-Fa-f]{4}"' | tr -d 'x"'
     (cd "$work" && sha256sum -- *)
     echo "run-sserial-clk: start $(date -u -Is)"
 } > "$log"
+# 1339: the case over a loop index in sserialwa.vhd (crc8) names only the values the loop has; Quartus accepts it.
+# 2718: unused ports of the PLL model.
 files=""
 for f in $vhdl; do files+=" $f.vhd"; done
 cmds="set -e; vlib work
 vlog -quiet -work work sserial_clk.v
-vcom -2008 -quiet -work work$files
+vcom -2008 -quiet -suppress 1339 -work work$files
 vcom -2008 -quiet -work work tb_sserial_clk.vhd
-vsim -c -t ps -voptargs=+acc -L altera_lnsim_ver -L cyclonev_ver $generics work.tb_sserial_clk -do sim.do"
+vsim -c -t ps -voptargs='+acc -suppress 1339,2718' -suppress 1339,2718 -L altera_lnsim_ver -L cyclonev_ver $generics work.tb_sserial_clk -do sim.do"
 set +e
 timeout "${SIM_TIMEOUT:-7200}" "$qrun" --work "$work" -- bash -c "$cmds" >> "$log" 2>&1
 rc=$?
