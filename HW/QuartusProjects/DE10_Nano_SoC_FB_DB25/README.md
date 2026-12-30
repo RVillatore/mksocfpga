@@ -152,13 +152,19 @@ itself is unchanged. How it is kept safe:
 - the PLL shifts clkmed by 417 ps, which leaves the asynchronous clears room for both recovery and removal. The
   multicycle constraint in the hps_clocks sdc belongs to this shift: it names the clock edge that takes the data and leaves
   the hold check at the edge before. Change the two only together.
-- `check_sserial.tcl` checks the one kind of path that the analysis leaves out: from clkmed through the asynchronous
+- `build.sh` runs `check_sserial.tcl` after each compile (report `<board>.<layout>.sserial.txt`) and stops without an rbf
+  if a setup, hold, recovery or removal slack within or between the two clocks is negative.
+- the script also checks the one kind of path that the analysis leaves out: from clkmed through the asynchronous
   clear and on to clkmed, for example to the ROM address. Both parts together must fit in one clkmed period; the sdc
-  bounds each part for that. `build.sh` runs it after each compile
-  (report `<board>.<layout>.sserial.txt`) and stops without an rbf if a slack is negative.
+  bounds each part for that.
+- it knows `sserialwa` and the `sserialwab` of the Mesa tree. It stops the build if anything else uses clkmed
+  (`twiddle`), because such a block needs its own check.
 - the clock starts only after the PLL has been locked for 1024 bus clocks. If the lock is lost later, the clock stops
   until the FPGA is loaded again; LinuxCNC then reports that the smart-serial command is not cleared.
 - `sim/sserial-clk` simulates the block with its real firmware and the driver's start sequence.
+
+Only this project (and its display variant) has the PLL clock. `DE10_Nano_FB_Cramps` and `DE0_Nano_SoC_DB25` still take
+clkmed from the HPS, so their layouts with SSerial still have the unsafe crossings.
 
 SSerial has not been tested on hardware: no build with this clock has been run on a board, and no SSerial card
 has been connected. The receive line's start-bit detection (`../../hm2/uartr8.vhd`) uses the input pin directly, without

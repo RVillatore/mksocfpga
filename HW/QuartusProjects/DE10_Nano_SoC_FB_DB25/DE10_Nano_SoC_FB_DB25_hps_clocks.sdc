@@ -46,15 +46,19 @@ set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7
 # part gets a bound tighter than its clock relation of 10 ns. The bounds include the clock skew. They only
 # tighten setup and recovery; hold and removal stay as they are. check_sserial.tcl checks the sum
 # after the compile.
-set ss_cleared [get_registers -nowarn {*sserialwa:*|hcommandreg[*] *sserialwa:*|hdoorbell*}]
+# *sserialwa*:* is sserialwa and, in the Mesa tree, sserialwab.
+set ss_cleared [get_registers -nowarn {*sserialwa*:*|hcommandreg[*] *sserialwa*:*|hdoorbell*}]
 if {[get_collection_size $ss_cleared] > 0} {
-    set_max_delay -from [get_registers {*sserialwa:*|lloadcommand1* *sserialwa:*|clrhdoorbellreq2*}] -to $ss_cleared 5.0
+    set_max_delay -from [get_registers {*sserialwa*:*|lloadcommand1* *sserialwa*:*|clrhdoorbellreq2*}] -to $ss_cleared 5.0
     set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 6.6
 }
 
 # sserial_clk.v shifts clkmed by 417 ps against clklow. Data launched by clklow is meant for the next but one rising
 # edge of clkmed (10.4 ns later); without this line the analysis would take the edge after 0.4 ns. The hold check stays
-# at that first edge. Only rising edges: the enable of the clock gate uses the falling edge after 5.4 ns.
+# at that first edge. The constraint also covers the enable of the clock gate (run in sserial_clk.v): the Timing Analyzer
+# models its register on the rising edge, although the falling edge is selected, so the time to that falling edge
+# (5.4 ns) is not checked. It does not matter which edge takes the enable: run changes once when the clock starts and
+# once if the lock is lost. A falling-edge register changes the gate while the clock is low and has half a period to settle.
 if {[get_collection_size [get_clocks -nowarn {ss_clk|*divclk}]] > 0} {
     set_multicycle_path -setup -end 2 -from [get_clocks {FPGA_CLK1_50}] -rise_to [get_clocks {ss_clk|*divclk}]
 }
@@ -62,7 +66,7 @@ if {[get_collection_size [get_clocks -nowarn {ss_clk|*divclk}]] > 0} {
 # clkhigh <-> clkmed: HostMot2 has no path between them, and no constraint is set, on purpose: a path
 # added later is then analysed against the closest edges (2.5 ns). If it is slower than that it shows as
 # negative slack in <project>.<layout>.sta.summary; build.sh only prints a warning for that and still exits 0,
-# so read the summary. A short path can meet 2.5 ns and is then not reported at all.
+# so read the summary (check_sserial.tcl stops the build only for clklow and clkmed). A short path can meet 2.5 ns and is then not reported at all.
 #
 # h2f_user0_clk (HPS user clock 0) has no load in this design, so the create_clock of the IP sdc for it
 # matches nothing.

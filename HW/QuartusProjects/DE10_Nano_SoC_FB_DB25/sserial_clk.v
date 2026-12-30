@@ -11,8 +11,8 @@
 // these paths for setup, hold, recovery and removal.
 //
 // Start: the block has no reset input, so the clock is held off instead. The global clock buffer passes it only
-// after the PLL has reported lock for LOCK_CYCLES bus clocks in a row; the buffer's enable register works on
-// the falling edge, so the first pulse is a full one. If the lock is lost later, the clock stops and stays
+// after the PLL has reported lock for LOCK_CYCLES bus clocks in a row; the buffer's enable register is set to
+// the falling edge, so the first pulse is a full one (the timing report models it on the rising edge, see the hps_clocks sdc). If the lock is lost later, the clock stops and stays
 // off until the FPGA is loaded again: the phase of the PLL is then no longer certain, and a wrong clock could
 // damage the firmware ROM. The host sees that as a smart-serial command that is never cleared.
 //
