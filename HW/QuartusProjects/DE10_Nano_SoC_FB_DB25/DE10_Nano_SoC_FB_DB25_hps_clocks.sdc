@@ -34,36 +34,40 @@ set_max_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] 7.
 set_min_delay -from [get_clocks FPGA_CLK1_50] -to [get_clocks *h2f_user2_clk] -7.5
 set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7.5
 
-# h2f_user0_clk is HostMot2 clkmed: the SSerial processors and, in the Mesa tree, a few more modules
-# (twiddle). Under our U-Boot handoff it is the HPS main PLL (VCO 1600 MHz) divided by 16 = 100 MHz,
-# the period of 10 ns the IP sdc gives it and the ClockMed of the card files, so it is not redefined
-# here. clkmed (main PLL), clkhigh (SDRAM PLL) and clklow (FPGA_CLK1_50, a board oscillator output) come
-# from three different PLLs without a known phase between them.
+# HostMot2 clkmed (the SSerial processors) is not an HPS clock: sserial_clk.v makes it with an FPGA PLL
+# from FPGA_CLK1_50. derive_pll_clocks (DE10_Nano_SoC_FB_DB25.sdc) creates it, related to FPGA_CLK1_50,
+# and every clklow <-> clkmed path is analysed as an ordinary path: setup, hold, recovery and removal.
+# Do not relax these paths (set_min_delay, set_false_path, set_clock_groups, a set_max_delay above the
+# clock relation): sserialwa.vhd has no synchronisers for them and relies on this analysis.
 #
-# clklow <-> clkmed (sserialwa.vhd): the host writes the command, the data and the interface
-# registers, then the processor, which polls the doorbell flag, reads them; the processor writes its
-# results, then clears the command register, which the host polls. Every value is held for several
-# clocks before the other side uses it, so it only has to settle within one clock period. Without the
-# lines below the two clocks are analysed as related, with edges assumed aligned: the setup requirement
-# is then one clkmed period, which happens to be the right bound, but it rests on that phase, and the
-# hold and removal checks against a coincident edge mean nothing for these clocks. So, as for clkhigh:
-# each path is bounded to one clkmed period (10 ns), the setup limit is not relaxed, and hold is
-# released. The bound does not make a synchroniser: see README.md, "SSerial: crossings without a
-# synchroniser".
-#
+# One kind of path is not in it: a clkmed register clears a clklow register asynchronously, and the output of that
+# register goes on to clkmed registers, among them the address of the firmware ROM. Both parts together must fit
+# in one clkmed period (10 ns), but the Timing Analyzer does not follow a path through a clear. So each
+# part gets a bound tighter than its clock relation of 10 ns. The bounds include the clock skew. They are
+# guides for the Fitter; README.md (SSerial) says how they were chosen. They only
+# tighten setup and recovery; hold and removal stay as they are. check_sserial.tcl checks the sum
+# after the compile.
+# *sserialwa*:* is sserialwa and, in the Mesa tree, sserialwab.
+set ss_cleared [get_registers -nowarn {*sserialwa*:*|hcommandreg[*] *sserialwa*:*|hdoorbell*}]
+if {[get_collection_size $ss_cleared] > 0} {
+    set_max_delay -from [get_registers {*sserialwa*:*|lloadcommand1* *sserialwa*:*|clrhdoorbellreq2*}] -to $ss_cleared 5.0
+    set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 6.8
+}
+
+# sserial_clk.v shifts clkmed by 417 ps against clklow. Data launched by clklow is meant for the next but one rising
+# edge of clkmed (10.4 ns later); without this line the analysis would take the edge after 0.4 ns. The hold check stays
+# at that first edge. The constraint also covers the enable of the clock gate (run in sserial_clk.v): the Timing Analyzer
+# models its register on the rising edge, although the falling edge is selected, so the time to that falling edge
+# (5.4 ns) is not checked. It does not matter which edge takes the enable: run changes once when the clock starts and
+# once if the lock is lost. A falling-edge register changes the gate while the clock is low and has half a period to settle.
+if {[get_collection_size [get_clocks -nowarn {ss_clk|*divclk}]] > 0} {
+    set_multicycle_path -setup -end 2 -from [get_clocks {FPGA_CLK1_50}] -rise_to [get_clocks {ss_clk|*divclk}]
+}
+
 # clkhigh <-> clkmed: HostMot2 has no path between them, and no constraint is set, on purpose: a path
 # added later is then analysed against the closest edges (2.5 ns). If it is slower than that it shows as
 # negative slack in <project>.<layout>.sta.summary; build.sh only prints a warning for that and still exits 0,
-# so read the summary. A short path can meet 2.5 ns and is then not reported at all.
+# so read the summary (check_sserial.tcl stops the build only for clklow and clkmed). A short path can meet 2.5 ns and is then not reported at all.
 #
-# In a layout without SSerial nothing uses the clock, Quartus removes the pin and the IP sdc's
-# create_clock matches nothing: then there is nothing to constrain.
-if {[get_collection_size [get_clocks -nowarn *h2f_user0_clk]] > 0} {
-    post_message -type info "hps_clocks sdc: h2f_user0_clk (HostMot2 clkmed) in use, crossings with FPGA_CLK1_50 bounded to 10 ns"
-    set_max_delay -from [get_clocks FPGA_CLK1_50] -to [get_clocks *h2f_user0_clk] 10
-    set_max_delay -from [get_clocks *h2f_user0_clk] -to [get_clocks FPGA_CLK1_50] 10
-    set_min_delay -from [get_clocks FPGA_CLK1_50] -to [get_clocks *h2f_user0_clk] -10
-    set_min_delay -from [get_clocks *h2f_user0_clk] -to [get_clocks FPGA_CLK1_50] -10
-} else {
-    post_message -type info "hps_clocks sdc: h2f_user0_clk (HostMot2 clkmed) not in this design"
-}
+# h2f_user0_clk (HPS user clock 0) has no load in this design, so the create_clock of the IP sdc for it
+# matches nothing.

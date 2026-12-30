@@ -132,7 +132,7 @@ AR_REGEX += \
 	altera_avalon* *.qpf *.qsf *.sdc *.v *.sv *.vhd *.qsys *.tcl *.stp \
 	*.sed quartus.ini *.sof *.rbf *.sopcinfo *.jdi output_files \
 	hps_isw_handoff */*.svd */synthesis/*.svd *.dts *.dtb *.xml *.sh *.ipx *.in *.mif *.qip\
-	*.py *.json *.md display \
+	*.py *.json *.md display sim \
 	$(SOFTWARE_DIR)
 
 AR_FILTER_OUT += %_tb.qsys

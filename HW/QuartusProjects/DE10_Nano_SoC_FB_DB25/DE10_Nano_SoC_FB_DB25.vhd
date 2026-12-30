@@ -18,11 +18,13 @@
 --
 -- Contents:
 --   - soc_system: HPS (DDR3, Ethernet, SD, USB, UART, I2C, SPI, GPIO), the hm2reg bridge to
---     HostMot2, the 100 and 133.33 MHz HostMot2 clocks, LED/switch/key PIOs, the 65 MHz HDMI
+--     HostMot2, the 133.33 MHz HostMot2 clock, LED/switch/key PIOs, the 65 MHz HDMI
 --     pixel clock. The video outputs of the soc_system wrapper are held low (no framebuffer since the
 --     Quartus 25.1 port, see README.md).
 --   - HostMot2 on the two 40-pin GPIO headers: 68 I/O (four DB25 headers of 17 pins) and four
 --     status LEDs. Interrupt request also on ARDUINO_IO(15).
+--   - sserial_clk: the 100 MHz clock of the smart-serial processors (HostMot2 clkmed) from an FPGA
+--     PLL on FPGA_CLK1_50, held off until the PLL is locked.
 --   - LTC2308 ADC: the own block soc_adc_ltc2308 (HW/QuartusProjects/Common) on the hm2reg bus,
 --     register page SOCADCAddr (bus bytes 0x0300-0x03FF: control 0x0300, data 0x0304), read by
 --     the LinuxCNC hm2_soc_ol driver with adc=1. It runs on FPGA_CLK1_50, the clock of the
@@ -38,7 +40,7 @@
 --
 -- Clocks: FPGA_CLK1_50 feeds soc_system (the hm2reg bridge and the HPS bridges), the ADC block
 -- and, as clk50, the fabric logic (HostMot2 clklow, debounce, reset logic, LED blinker), so the
--- bridge and HostMot2 share one clock. FPGA_CLK2_50 and FPGA_CLK3_50 are not used.
+-- bridge and HostMot2 share one clock. HostMot2 clkmed is derived from it (sserial_clk). FPGA_CLK2_50 and FPGA_CLK3_50 are not used.
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -178,7 +180,7 @@ architecture rtl of DE10_Nano_SoC_FB_DB25 is
     signal hm2_rd         : std_logic;
     signal hm2_wr         : std_logic;
     signal hm2_irq        : std_logic;
-    signal hm2_clk100     : std_logic;
+    signal hm2_clk100     : std_logic;                      -- clkmed, from sserial_clk
     signal hm2_clk200     : std_logic;
     signal hm2_obus       : std_logic_vector(31 downto 0);  -- HostMot2 read data
 
@@ -194,6 +196,13 @@ architecture rtl of DE10_Nano_SoC_FB_DB25 is
     constant HALF_SECOND  : natural := 25_000_000;
     signal beat_count     : natural range 0 to HALF_SECOND - 1;
     signal beat           : std_logic;
+
+    component sserial_clk is    -- sserial_clk.v
+        port (
+            clk50  : in  std_logic;
+            clk100 : out std_logic
+        );
+    end component sserial_clk;
 
 begin
 
@@ -319,7 +328,7 @@ begin
             mk_io_hm2_write                           => hm2_wr,
             mk_io_hm2_chipsel                         => open,
             mk_io_hm2_int_in                          => hm2_irq,
-            clk_100mhz_out_clk                        => hm2_clk100,
+            clk_100mhz_out_clk                        => open,
             clk_200mhz_out_clk                        => hm2_clk200,
 
             lcd_clk_clk                               => pixel_clk,
@@ -411,7 +420,14 @@ begin
     end process heartbeat;
 
     ---------------------------------------------------------------------------------------------
-    -- HostMot2. Clocks: clklow = clk50 (the bridge clock), clkmed = HPS user clock 0 (100 MHz, used
+    -- clkmed of HostMot2: 100 MHz from an FPGA PLL on FPGA_CLK1_50, so that its phase to clklow is known and
+    -- the smart-serial crossings are timed paths. Removed by Quartus in layouts without SSerial.
+    ---------------------------------------------------------------------------------------------
+    ss_clk : sserial_clk
+        port map (clk50 => FPGA_CLK1_50, clk100 => hm2_clk100);
+
+    ---------------------------------------------------------------------------------------------
+    -- HostMot2. Clocks: clklow = clk50 (the bridge clock), clkmed = 100 MHz from sserial_clk (used
     -- by SSerial only), clkhigh = HPS user clock 2 (133.33 MHz under our U-Boot handoff).
     -- I/O: per 40-pin header, connector bits 0..17 serve DB25 header P2 and bits 18..35 header
     -- P3. Of each 18 bits, 17 are HostMot2 I/O and one (bit 1 or 19) is a HostMot2 status LED.

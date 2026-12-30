@@ -45,10 +45,13 @@
 #     <board>_display.<layout>.skew.txt  VARIANT=display only: the set_max_skew check of
 #                                   display/display.sdc (display/check_skew.tcl); a failed check
 #                                   stops the script and leaves no rbf for the layout
+#     <board>.<layout>.sserial.txt  timing of the smart-serial block (check_sserial.tcl; a note in a layout
+#                                   without SSerial). A failed check, or negative slack on one of the
+#                                   block's two clocks, stops the script and leaves no rbf for the layout
 #
 # Builds run one after another in this directory (Quartus cannot run two builds in the same
 # project directory). A layout that does not fit the device, fails to compile or fails a later
-# step (skew check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
+# step (skew check, smart-serial check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
 # sha256 or sof for it; its reports are kept.
 
 set -euo pipefail
@@ -320,8 +323,20 @@ for L in "${LAYOUTS[@]}"; do
             || die "layout $L: clock-domain crossing skew check failed, see $out.skew.txt"
         cat "$out.skew.txt"
     fi
+    # Passes with a note when the layout has no SSerial.
+    quartus_sta -t check_sserial.tcl "$PROJECT" "$out.sserial.txt" \
+        || die "layout $L: smart-serial clock crossing check failed, see $out.sserial.txt"
+    grep -qx 'RESULT: smart-serial check passed' "$out.sserial.txt" 2>/dev/null \
+        || die "layout $L: check_sserial.tcl wrote no result, see $out.sserial.txt"
+    cat "$out.sserial.txt"
 
     for s in fit sta map; do cp "$OUTPUTDIR/$PROJECT.$s.summary" "$out.$s.summary"; done
+    # With smart serial, negative slack on its two clocks is an error, not a warning: it can corrupt the firmware ROM.
+    if ! grep -q '^no smart-serial block' "$out.sserial.txt"; then
+        neg=$(awk '/^Type/ { t = $0 }
+                   /^Slack *: *-/ && t ~ /(Setup|Hold|Recovery|Removal) .(FPGA_CLK1_50|ss_clk\|)/ { print t ": " $0 }' "$out.sta.summary")
+        [ -z "$neg" ] || die "layout $L: negative slack on a clock of the smart-serial block, see $out.sta.summary: $neg"
+    fi
     # Worst slack per clock and corner, from the Timing Analyzer report.
     sed -n '/; Multicorner Timing Analysis Summary/,/^$/p' "$OUTPUTDIR/$PROJECT.sta.rpt" > "$out.timing.txt" || true
 

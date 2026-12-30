@@ -53,6 +53,8 @@ first; no pin changed. All layouts also differ in IDROM word 11, ClockHigh (see 
   DE0_Nano_SoC_DB25 project too; that project is unchanged and still announces 200 MHz. In
   `soc_system_core.qsys`, `S2FCLK_USER2CLK` = 3 is a divider count (800 MHz / (3+1) = 200 MHz, the 5 ns of
   the generated IP sdc); it is not what the boards run, because U-Boot uses its own table (count 5).
+- **Smart-serial clock.** HostMot2 clkmed comes from an FPGA PLL on `FPGA_CLK1_50` (`sserial_clk.v`) instead of HPS
+  user clock 0; same 100 MHz (see "SSerial: crossings between clklow and clkmed" below).
 - **build.sh** runs the Quartus flow directly (the Makefile is not used) and writes, per
   layout, the compressed rbf, its sha256, the sof, timing/fit summaries and an IDROM listing
   (`../Common/idrom_list.py`).
@@ -125,32 +127,66 @@ four crossing bounds (the `set_max_delay` 7.5 and `set_min_delay` -7.5 values, o
 period) changed to the new period, and a rebuild. A
 build made for 7.5 ns is not checked against a shorter period and may fail it, and nothing in
 the build or on the board warns about the mismatch.
-hostmot2 clkmed (`h2f_user0_clk` through clock_bridge_0, 100 MHz) clocks the SSerial processor, so it is
-used by the stock layouts with an SSerial module (`7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
-`7I77_7I76_GPIO_GPIO`) and by no other. It comes from the HPS main PLL (1600 MHz / 16), so it has no phase relation to
-`FPGA_CLK1_50`. The hps_clocks sdc bounds each crossing path to one clkmed period (10 ns, the setup limit
-that also applied before) and releases hold; these lines act only when the clock is in the design. In the
-other layouts the IP's create_clock for it matches nothing. The HostMot2 source has no path between clkmed and
-clkhigh; no build has shown that, because no stock layout has both PWM (clkhigh) and SSerial (clkmed). For a layout
-with both, look for such paths in the timing report.
+hostmot2 clkmed (100 MHz) clocks the SSerial processor, so it is used by the stock layouts with an SSerial module
+(`7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`, `7I77_7I76_GPIO_GPIO`) and by no other. `sserial_clk.v` makes it with
+an FPGA PLL from `FPGA_CLK1_50`, so every clklow <-> clkmed path is analysed as an ordinary path of related clocks. In
+the other layouts the clock has no load. The HostMot2 source has no path between clkmed and clkhigh; no build has
+shown that, because no stock layout has both PWM (clkhigh) and SSerial (clkmed). For a layout with both, look for such
+paths in the timing report.
 
-**SSerial: crossings without a synchroniser.** The constraints bound the delay of the clklow <-> clkmed
-paths; they do not make them safe. `../../hm2/sserialwa.vhd` is Mesa's file, byte-identical to the one in
-machinekit/mksocfpga, and the lines concerned are the same in the current Mesa source (`../../hm2-mesa/upstream`).
-From reading it:
+**SSerial: crossings between clklow and clkmed.** `../../hm2/sserialwa.vhd` is Mesa's file, byte-identical to the one
+in machinekit/mksocfpga. It has no synchronisers for most signals between its two clocks:
 
-- `hcommandreg`, written on the bus clock, drives the address of the firmware ROM's host port directly.
-  That ROM is a block RAM clocked by clkmed, so each command write can violate the setup or hold time of its
-  address registers. For writable block RAM that can corrupt the contents, even without a write enable.
-- the processor clears `hcommandreg` asynchronously, from clkmed. The host may be reading it at that moment, and the
-  clear also moves the ROM address. The timing analysis does not follow that path (through the asynchronous clear
-  to the ROM address) by default, so the 10 ns bound does not cover it.
-- `romwrena` (bit 14 of `hcommandreg`) reaches `syncromwrena` through one flip-flop, not two, and
-  `syncromwrena` is the reset of the processor.
-- `hdoorbell` is read by the processor through the operand register alone, one flip-flop, not two.
+- `hcommandreg`, written on the bus clock, drives the address of the firmware ROM's host port directly. That ROM
+  is a writable block RAM clocked by clkmed. A setup or hold violation there can corrupt its contents, even
+  without a write enable.
+- the processor clears `hcommandreg` and `hdoorbell` asynchronously, from clkmed.
+- `romwrena` (bit 14 of `hcommandreg`, the reset of the processor) and `hdoorbell` reach clkmed through one flip-flop.
 
-Nothing of this is fixed here. The SSerial layouts have not been tested on hardware: decide about these crossings
-before relying on them.
+Until this change clkmed was an HPS clock without a known phase to the bus clock, and nothing prevented such a
+violation. Mesa's newer cards make both clocks from one source; this project now does the same, and the file
+itself is unchanged. How it is kept safe:
+
+- the Timing Analyzer checks setup, hold, recovery and removal of these paths in all four corners. The hps_clocks sdc
+  tightens some of them; do not relax any.
+- the PLL shifts clkmed by 417 ps, which leaves the asynchronous clears room for both recovery and removal. The
+  multicycle constraint in the hps_clocks sdc belongs to this shift: it names the clock edge that takes the data and leaves
+  the hold check at the edge before. Change the two only together.
+- `build.sh` runs `check_sserial.tcl` after each compile (report `<board>.<layout>.sserial.txt`) and stops without an rbf
+  if a setup, hold, recovery or removal slack within or between the two clocks is negative.
+- the script also checks the one kind of path that the analysis leaves out: from clkmed through the asynchronous
+  clear and on to clkmed, for example to the ROM address. Both parts together must fit in one clkmed period.
+- it knows `sserialwa` and the `sserialwab` of the Mesa tree. It stops the build if anything else uses clkmed
+  (`twiddle`), because such a block needs its own check.
+- the clock starts only after the PLL has been locked for 1024 bus clocks. If the lock is lost later, the clock stops
+  until the FPGA is loaded again; LinuxCNC then reports that the smart-serial command is not cleared.
+- `sim/sserial-clk` simulates the block with its real firmware and the driver's start sequence.
+
+**The two bounds for the clears (5.0 and 6.8 ns).** The hps_clocks sdc limits the way from clkmed to the clear to 5.0 ns and
+the way from the cleared register on to clkmed to 6.8 ns.
+
+- They are guides for the Fitter. It cannot see that the two ways belong together, and without a limit it made the first
+  one so long that the sum failed.
+- They were chosen by trial, from compiles of the fullest layout (`7I76_7I76_7I76_7I76`), so that the Fitter can meet each one
+  and the sum still fits. Both include the clock skew, so they do not add up to 10 ns. They are tighter than the real clock
+  relations (9.6 and 10.4 ns), so missing one by a little is not in itself a fault in the hardware.
+- The second bound was 6.6 ns at first. This project raised it to 6.8 ns after `7I76_7I76_7I76_7I76` missed it by 0.010 ns. That is
+  still 3.6 ns inside the real clock relation of 10.4 ns, and the same fit analysed with 6.8 ns had unchanged hold slacks and an
+  unchanged sum through the clear.
+- What protects the ROM is not these bounds but two checks: the hold slack from clklow to clkmed, and the sum through the
+  clear in `check_sserial.tcl`. The script calculates the sum from the real delays; it does not depend on the bounds.
+- The build stops without a bitfile if either bound, either check or any other slack of the two clocks is missed. The
+  `ERROR` lines at the end of the `.sserial.txt` report say which.
+- If that happens with a custom layout, try another Fitter seed: add `set_global_assignment -name SEED 2` (then 3, 4, ...)
+  to `DE10_Nano_SoC_FB_DB25.qsf` and build again. The seed changes the placement and nothing in the function. If
+  several seeds fail, the layout is too full: use fewer modules. Do not loosen the constraints to get a bitfile.
+
+Only this project (and its display variant) has the PLL clock. `DE10_Nano_FB_Cramps` and `DE0_Nano_SoC_DB25` still take
+clkmed from the HPS, so their layouts with SSerial still have the unsafe crossings.
+
+SSerial has not been tested on hardware: no build with this clock has been run on a board, and no SSerial card
+has been connected. The receive line's start-bit detection (`../../hm2/uartr8.vhd`) uses the input pin directly, without
+a synchroniser; that is Mesa's design and is not changed here.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
 
@@ -233,10 +269,14 @@ variables set on the command line).
 The rule has no exceptions: it is the same for every layout, both HostMot2 trees and every variant,
 and all stock layouts of both trees pass it, so `./build.sh` without arguments no longer stops on the
 check. Passing the check says nothing about fit or timing. Of the stock layouts of the legacy tree,
-`4s6p1q_DPLL_GPIO_GPIO_GPIO` (8,549 ALMs), `G540_G540_GPIO_GPIO` (9,137) and `7I77_7I76_GPIO_GPIO` (10,300; display
-variant 10,708) have been compiled with Quartus 25.1std on 2026-12-28 and meet timing; none of these builds has been
-run on a board. Not compiled then: `7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
-`A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
+`4s6p1q_DPLL_GPIO_GPIO_GPIO` (8,514 ALMs), `7I77_7I76_GPIO_GPIO` (10,274), `7I76_7I85S_GPIO_GPIO` (11,917) and
+`7I76_7I76_7I76_7I76` (14,384) have been compiled with Quartus 25.1std on 2026-12-30, with the PLL clock for smart serial,
+and meet timing. The fullest one, `7I76_7I76_7I76_7I76`, has 0.07 ns of hold slack from clklow to clkmed and 0.52 ns left in the
+sum through the clear. Its setup slack of 0.34 ns and recovery slack of 0.13 ns are against the tightened bounds; several ns are
+left to the real clock relations. The two other layouts with smart serial were fitted with 6.6 ns for the second bound,
+which is stricter. `G540_G540_GPIO_GPIO` (9,137) and the display variant of
+`7I77_7I76_GPIO_GPIO` (10,708) were compiled on 2026-12-28, before the PLL clock, and met timing then. None of these builds has
+been run on a board. Not compiled: `A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
