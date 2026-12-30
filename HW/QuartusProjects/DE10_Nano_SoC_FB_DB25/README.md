@@ -148,7 +148,10 @@ violation. Mesa's newer cards make both clocks from one source; this project now
 itself is unchanged. How it is kept safe:
 
 - the Timing Analyzer checks setup, hold, recovery and removal of these paths in all four corners. The hps_clocks sdc
-  only tightens some of them; do not relax any.
+  tightens some of them; do not relax any.
+- the PLL shifts clkmed by 417 ps, which leaves the asynchronous clears room for both recovery and removal. The
+  multicycle constraint in the hps_clocks sdc belongs to this shift: it names the clock edge that takes the data and leaves
+  the hold check at the edge before. Change the two only together.
 - `check_sserial.tcl` checks the one kind of path that the analysis leaves out: from clkmed through the asynchronous
   clear and on to clkmed, for example to the ROM address. Both parts together must fit in one clkmed period; the sdc
   bounds each part for that. `build.sh` runs it after each compile

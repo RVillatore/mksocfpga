@@ -7,9 +7,11 @@
 -- receive lines stay idle.
 --
 -- Checks (one PASS/FAIL line each, RESULT line at the end):
---   C1 no edge of the smart-serial clock before the PLL has been locked for LOCK_CYCLES bus clocks, then full pulses
+--   C1 no edge of the smart-serial clock before the PLL has been locked for LOCK_CYCLES bus clocks, then full pulses,
+--      417 ps after the edges of the bus clock (the phase shift of sserial_clk.v)
 --   C2 the 2048 firmware words read back through the host port equal the source file (before the commands)
---   C3 the driver's start sequence: reset, clear, firmware version, stop all, start in setup mode
+--   C3 the driver's start sequence: reset, clear, firmware version, stop all; with START_ALL also the start of all
+--      channels in setup mode (without cards the firmware waits for its time-outs: a very long simulation)
 --   C4 COMMANDS cyclic commands: every one is cleared, exactly once
 --   C5 the firmware words again, after the commands
 --   C6 the ROM address meets setup and hold at every edge of the ROM clock, see below
@@ -35,12 +37,13 @@ use modelsim_lib.util.all;
 entity tb_sserial_clk is
     generic (
         LOW_PS   : integer := 5000;
-        MED_PS   : integer := 2000;
+        MED_PS   : integer := 2000;     -- without the phase shift, which is in the clock itself
         DMIN_PS  : integer := 300;
         DMAX_PS  : integer := 4000;
         TSU_PS   : integer := 200;
         TH_PS    : integer := 300;
         FREE_PS  : integer := 0;
+        START_ALL : boolean := false;
         COMMANDS : integer := 2000
     );
 end entity tb_sserial_clk;
@@ -65,6 +68,7 @@ architecture sim of tb_sserial_clk is
 
     signal lock_low_cycle                      : integer := 0;      -- clk50 cycle count at the last low lock
     signal cycle, med_edges, short_pulses      : integer := 0;
+    signal phase                               : time := 0 ps;
     signal first_edge_cycle                    : integer := -1;
     signal addr_changes, violations, clears    : integer := 0;
     signal monitor_on, done                    : boolean := false;
@@ -106,6 +110,7 @@ begin
     begin
         if rising_edge(clk100) then
             rise := now;
+            phase <= (now - 10 ns) mod 10 ns;            -- pin50 has its edges at multiples of 10 ns
             med_edges <= med_edges + 1;
             if first_edge_cycle < 0 then first_edge_cycle <= cycle - lock_low_cycle; end if;
         elsif falling_edge(clk100) and med_edges > 0 then
@@ -219,9 +224,10 @@ begin
         wait for 1 us;                              -- power-up deposits of sim.do are done
         if FREE_PS = 0 then
             wait until med_edges > 100 for 200 us;
-            check("C1 clock starts " & integer'image(first_edge_cycle) & " bus clocks after lock, short pulses "
-                  & integer'image(short_pulses),
-                  first_edge_cycle >= LOCK_CYCLES and first_edge_cycle <= LOCK_CYCLES + 6 and short_pulses = 0);
+            check("C1 clock starts " & integer'image(first_edge_cycle) & " bus clocks after lock, phase " & time'image(phase)
+                  & ", short pulses " & integer'image(short_pulses),
+                  first_edge_cycle >= LOCK_CYCLES and first_edge_cycle <= LOCK_CYCLES + 6 and phase >= 416 ps and phase <= 418 ps
+                  and short_pulses = 0);
         end if;
         wait for 10 us;
         monitor_on <= true;
@@ -237,8 +243,10 @@ begin
         check("C3 firmware major revision " & integer'image(to_integer(unsigned(b))), ok);
         wr(x"0800"); waitfor(51 ms, ok);
         check("C3 stop all cleared", ok);
-        wr(x"0FFF"); waitfor(8000 ms, ok);
-        check("C3 start all channels in setup mode cleared at " & time'image(now), ok);
+        if START_ALL then
+            wr(x"0FFF"); waitfor(8000 ms, ok);
+            check("C3 start all channels in setup mode cleared at " & time'image(now), ok);
+        end if;
 
         -- cyclic commands
         wait for 1 us;

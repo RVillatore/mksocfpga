@@ -49,14 +49,17 @@ module sserial_clk #(
 		end
 	end
 
-	// "normal": the PLL compensates the delay of the global clock network.
+	// "normal": the PLL compensates the delay of the global clock network. The phase shift is one step of the PLL
+	// (1/8 of the 300 MHz VCO period). In the timing model clkmed can arrive up to 2.3 ns before clklow but only 0.6 ns after
+	// it, so the asynchronous clears from clkmed needed long routes for their removal time; the shift centres it.
+	// The hps_clocks sdc has the matching multicycle constraint.
 	altera_pll #(
 		.fractional_vco_multiplier ("false"),
 		.reference_clock_frequency ("50.0 MHz"),
 		.operation_mode            ("normal"),
 		.number_of_clocks          (1),
 		.output_clock_frequency0   ("100.000000 MHz"),
-		.phase_shift0              ("0 ps"),
+		.phase_shift0              ("417 ps"),
 		.duty_cycle0               (50),
 		.pll_type                  ("General"),
 		.pll_subtype               ("General")

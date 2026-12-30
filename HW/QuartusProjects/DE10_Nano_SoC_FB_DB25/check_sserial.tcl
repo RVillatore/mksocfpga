@@ -14,8 +14,8 @@
 #     A  clkmed register -> asynchronous clear of R (recovery and removal paths)
 #     B  R -> clkmed register (setup and hold paths; clock-to-output stands in for clear-to-output)
 #     setup slack = slack(B) + (10 - relation(B)) - clock skew(B) - data delay(A) - CLEAR_EXTRA - skew(clkmed)
-#     hold slack  = slack(B) + clock skew(B) + data delay(A) - skew(clkmed)
-# relation(B) is the bound of the hps_clocks sdc. The first three terms are what is left of the clkmed period after
+#     hold slack  = slack(B) + relation(B) + clock skew(B) + data delay(A) - skew(clkmed)
+# relation(B) is, for setup, the bound of the hps_clocks sdc and, for hold, the phase shift of clkmed. The first three terms are what is left of the clkmed period after
 # B, its setup time and the clock uncertainty.
 # CLEAR_EXTRA: allowance for a clear-to-output delay above the clock-to-output one (the Timing Analyzer has no figure).
 # skew(clkmed): the worst clock skew of the clkmed paths from flip-flops of the same instance to the end point of B
@@ -146,7 +146,7 @@ foreach oc [get_available_operating_conditions] {
                 if {$check eq "setup"} {
                     set x [expr {$slack + $PERIOD - $rel - $skew - $a - $CLEAR_EXTRA - $k}]
                 } else {
-                    set x [expr {$slack + $skew + $a - $k}]
+                    set x [expr {$slack + $rel + $skew + $a - $k}]
                 }
                 incr n
                 if {![info exists best($check)] || $x < [lindex $best($check) 0]} {
