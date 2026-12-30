@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-3-Clause
+#
+# Copyright (C) 2026 MeLLo and contributors
+#
+# Disjunctive dual licence: you may use this file under either the GNU General Public License,
+# version 2 or (at your option) any later version (LICENSES/GPL-2.0.txt), or the 3-clause BSD
+# License (LICENSES/BSD-3-Clause.txt). It comes WITHOUT ANY WARRANTY; see those files.
+#
+# SRL16E for the HostMot2 sources on Cyclone V, without vendor library cells.
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) hm2_srl16.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) srl16e_shim.vhd]
