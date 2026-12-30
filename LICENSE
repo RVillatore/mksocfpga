@@ -15,6 +15,10 @@ and the files that need a note.
    HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/soc_system.v. Our changes to a
    non-Mesa file that already had a licence stay under that file's licence
    (see 3). For Mesa files see the next paragraph.
+   Some of the fork's own files carry the header "GPL-2.0-or-later OR
+   BSD-3-Clause": HW/cv-ip/hm2_bus_bridge/, HW/cv-ip/hm2_srl16/,
+   HW/cv-ip/reset_pulse/ and HW/cv-ip/glue-sim/. For these you may choose the
+   GPL as above or the 3-clause BSD License (LICENSES/BSD-3-Clause.txt).
    Files copied with a header, such as the card and PIN files in
    HW/hm2-mesa/config/, keep that header (see 2).
    Our additions to Mesa files (the firmware ID block in hostmot2_cfg_mesa.vhd.in

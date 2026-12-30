@@ -40,11 +40,18 @@ first; no pin changed. All layouts also differ in IDROM word 11, ClockHigh (see 
   (Python 3, no protobuf library). It records the commit (`build_sha`) and a build id
   (`comment`, from `$BUILD_URL`).
 - **Own LTC2308 ADC block** (`../Common/soc_adc_ltc2308.vhd`, GPL-2.0-or-later) on the
-  hm2reg bus at page 0x03 (bus bytes 0x0300-0x03FF: control/status 0x0300, data 0x0304). It is
+  HostMot2 bus at page 0x03 (bus bytes 0x0300-0x03FF: control/status 0x0300, data 0x0304). It is
   built into every layout, but only an `*_ADC_*` layout lists it in the IDROM (NANOADC, gtag
   132), and the hm2_soc_ol driver uses it only then (`adc=1`). In the other layouts a read of
   0x0300 returns the block's status (0x00000001 after reset) instead of hostmot2's 0, and a
   write to the page can start conversions on the ADC pins.
+- **Own bus bridge, SRL16E and reset pulses.** The bitfile no longer contains `hm2reg_io.v`, `SRL16E.vhd`
+  (with the Altera files `lpm_mux16`, `lpm_shiftreg16` and `lpm_pack` it used) and
+  `altera_edge_detector.v`, which state no licence. The replacements are `hm2_bus_bridge` (same address,
+  bus timing and interrupt number), `hm2_srl16` and `reset_pulse` in `../../cv-ip/`, GPL-2.0-or-later or
+  3-clause BSD, written without opening the old files (NOTICE section 4). Both HostMot2 trees and the display variant use
+  them; the other boards keep the old files. For `HM2_TREE=legacy`, `build.sh` takes the source list of
+  `../../hm2/hm2_socfpga.qip` without its SRL16E files. Testbench: `../../cv-ip/glue-sim/`.
 - **PWM clock.** The IDROM word ClockHigh is 133333333 instead of 200000000, in both HostMot2 trees:
   clkhigh is the HPS `h2f_user2_clock`, which the U-Boot handoff of the DE10-Nano sets to 800 MHz / 6.
   LinuxCNC computes the PWM and PDM rates from this word, so with 200 MHz the outputs ran at 2/3 of
@@ -111,8 +118,8 @@ says nothing about the timing at these pins.
 What the timing analysis covers: the qsf lists the project SDC (`DE10_Nano_SoC_FB_DB25.sdc`,
 board clocks and the ADC pins) before the soc_system_core qip and
 `DE10_Nano_SoC_FB_DB25_hps_clocks.sdc` after it. Clocks: `FPGA_CLK1_50` (50 MHz) clocks the
-Avalon side (hm2reg_io, HPS bridges), the ADC block and the other fabric logic including hostmot2
-clklow, so the bus between hm2reg_io and hostmot2 is synchronous. The exceptions are hostmot2
+Avalon side (hm2_bus_bridge, HPS bridges), the ADC block and the other fabric logic including hostmot2
+clklow, so the bus between hm2_bus_bridge and hostmot2 is synchronous. The exceptions are hostmot2
 clkhigh (next sentence), hostmot2 clkmed (end of this section) and the two pll_lcd outputs: outclk1 (65 MHz) only drives the
 HDMI_TX_CLK pin, outclk0 (130 MHz) clocks the HPS `f2h_sdram0` port, which is enabled but has no
 master attached.

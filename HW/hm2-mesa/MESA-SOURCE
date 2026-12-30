@@ -5,8 +5,8 @@ last-modified: Wed, 28 Oct 2026 22:59:49 GMT
 etag: "61131f-65eee852a4b35"
 zip-sha256: 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
 zip-size: 6361887
-input-key: 004c0785d377bfe959d612ea9b4df7944e15aff6251827ecba9cab787b3a0151
-manifest-sha256: 2e7f781370a4fd1b4669c4ce813be1c0225506b762b8dc82508e775ec1a695ce
+input-key: 29a8c4c13c2f540d50bc242c475ee74f17c9122a7b23027cbe50f9664d4654c4
+manifest-sha256: 13b722fd1cc94b3f8ca31f97aa2e721908ebc47916c7131cdf64f0534d9ab995
 patch: a386ea61e48ebdbcdf99955925256c84e32b96999053808b6b551cca54fb9c5d P1-idromconst-machinekit-constants.patch
 patch: 33a1a78279c07be5fea3543ce176d86ece6d556d6d1be0f62513e9d86ce6232a P2-hmtimers-prescale-zero-reload.patch
 patch: 359f4b5d2526c07c6618f4f525e5ce0b24799371129a3345d36e163d6856890f P3-hostmot2-report-processes.patch
