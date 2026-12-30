@@ -725,6 +725,8 @@ set_global_assignment -name QIP_FILE soc_system_core/synthesis/soc_system_core.q
 # After the qip: overrides the HPS user clock periods of the generated IP sdc.
 set_global_assignment -name SDC_FILE DE10_Nano_SoC_FB_DB25_hps_clocks.sdc
 set_global_assignment -name VERILOG_FILE soc_system.v
+# 100 MHz clock of the smart-serial processors (HostMot2 clkmed)
+set_global_assignment -name VERILOG_FILE sserial_clk.v
 set_global_assignment -name VHDL_FILE ../Common/soc_adc_ltc2308.vhd
 set_global_assignment -name VHDL_FILE DE10_Nano_SoC_FB_DB25.vhd
 
