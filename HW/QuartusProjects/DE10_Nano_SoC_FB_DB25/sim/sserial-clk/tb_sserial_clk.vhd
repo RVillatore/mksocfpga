@@ -19,8 +19,8 @@
 --
 -- C6: an RTL simulation has no delays, so they are given as generics, taken from the timing report of
 -- a compiled layout: LOW_PS and MED_PS are the arrival times of the two clocks at the registers, DMIN_PS and
--- DMAX_PS the shortest and longest delay from the clock (or the asynchronous clear) of the command register to the
--- ROM address inputs, TSU_PS and TH_PS the setup and hold times there. The monitor then checks every
+-- DMAX_PS the shortest and longest delay from the clock of the command register to the ROM address inputs. A change
+-- made by the asynchronous clear comes later by AMIN_PS to AMAX_PS, the delay from clkmed to the clear. TSU_PS and TH_PS the setup and hold times there. The monitor then checks every
 -- change of the address that really happens, including those made by the asynchronous clear. It does not
 -- replace the timing analysis, and corruption of a block RAM is not modelled.
 --
@@ -40,6 +40,8 @@ entity tb_sserial_clk is
         MED_PS   : integer := 2000;     -- without the phase shift, which is in the clock itself
         DMIN_PS  : integer := 300;
         DMAX_PS  : integer := 4000;
+        AMIN_PS  : integer := 1300;
+        AMAX_PS  : integer := 5000;
         TSU_PS   : integer := 200;
         TH_PS    : integer := 300;
         FREE_PS  : integer := 0;
@@ -122,6 +124,7 @@ begin
     monitor : process
         alias cmd is << signal dut.hcommandreg : std_logic_vector(15 downto 0) >>;
         variable t_change, t_edge : time := -1 us;
+        variable dmin, dmax       : integer := 0;       -- of the last change
         variable last             : std_logic_vector(15 downto 0) := (others => '0');
         procedure violation(what : string) is
         begin
@@ -134,8 +137,8 @@ begin
         wait on cmd, clkmed;
         if clkmed'event and clkmed = '1' then
             t_edge := now;
-            if monitor_on and t_edge - t_change > (DMIN_PS - TH_PS) * 1 ps
-                          and t_edge - t_change < (DMAX_PS + TSU_PS) * 1 ps then
+            if monitor_on and t_edge - t_change > (dmin - TH_PS) * 1 ps
+                          and t_edge - t_change < (dmax + TSU_PS) * 1 ps then
                 violation("setup/hold");
             end if;
         end if;
@@ -145,7 +148,9 @@ begin
                 if last(10 downto 0) /= cmd(10 downto 0) then
                     addr_changes <= addr_changes + 1;
                     t_change := now;
-                    if t_change - t_edge < (TH_PS - DMIN_PS) * 1 ps then violation("hold"); end if;
+                    dmin := DMIN_PS; dmax := DMAX_PS;
+                    if cmd = x"0000" then dmin := dmin + AMIN_PS; dmax := dmax + AMAX_PS; end if;   -- the host never writes 0
+                    if t_change - t_edge < (TH_PS - dmin) * 1 ps then violation("hold"); end if;
                 end if;
             end if;
             last := cmd;

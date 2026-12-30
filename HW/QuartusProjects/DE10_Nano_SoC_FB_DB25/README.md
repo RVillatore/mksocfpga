@@ -245,10 +245,13 @@ variables set on the command line).
 The rule has no exceptions: it is the same for every layout, both HostMot2 trees and every variant,
 and all stock layouts of both trees pass it, so `./build.sh` without arguments no longer stops on the
 check. Passing the check says nothing about fit or timing. Of the stock layouts of the legacy tree,
-`4s6p1q_DPLL_GPIO_GPIO_GPIO` (8,549 ALMs), `G540_G540_GPIO_GPIO` (9,137) and `7I77_7I76_GPIO_GPIO` (10,300; display
-variant 10,708) have been compiled with Quartus 25.1std on 2026-12-28 and meet timing; none of these builds has been
-run on a board. Not compiled then: `7I76_7I76_7I76_7I76`, `7I76_7I85S_GPIO_GPIO`,
-`A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
+`4s6p1q_DPLL_GPIO_GPIO_GPIO` (8,514 ALMs), `7I77_7I76_GPIO_GPIO` (10,274), `7I76_7I85S_GPIO_GPIO` (11,917) and
+`7I76_7I76_7I76_7I76` (14,378) have been compiled with Quartus 25.1std on 2026-12-30, with the PLL clock for smart serial, and
+meet timing. The margin is small in the fullest one, `7I76_7I76_7I76_7I76`: 0.07 ns setup, 0.04 ns hold, 0.03 ns recovery. It was
+fitted with slightly different bounds for the smart-serial clears (5.3 and 6.2 ns) and then analysed with the present ones, so a
+new compile gives other numbers: read its timing summary. `G540_G540_GPIO_GPIO` (9,137) and the display variant of
+`7I77_7I76_GPIO_GPIO` (10,708) were compiled on 2026-12-28, before the PLL clock, and met timing then. None of these builds has
+been run on a board. Not compiled: `A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
