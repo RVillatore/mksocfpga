@@ -48,8 +48,8 @@ set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7
 # after the compile.
 set ss_cleared [get_registers -nowarn {*sserialwa:*|hcommandreg[*] *sserialwa:*|hdoorbell*}]
 if {[get_collection_size $ss_cleared] > 0} {
-    set_max_delay -from [get_registers {*sserialwa:*|lloadcommand1* *sserialwa:*|clrhdoorbellreq2*}] -to $ss_cleared 5.3
-    set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 6.2
+    set_max_delay -from [get_registers {*sserialwa:*|lloadcommand1* *sserialwa:*|clrhdoorbellreq2*}] -to $ss_cleared 5.0
+    set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 6.6
 }
 
 # sserial_clk.v shifts clkmed by 417 ps against clklow. Data launched by clklow is meant for the next but one rising
