@@ -284,7 +284,7 @@ begin
     end process;
 end architecture sim;
 
--- Behavioural SRL16E (the uarts' FIFOs); the design's own file wraps Intel LPM cells.
+-- Behavioural SRL16E (the uarts' FIFOs); the design's own file is HW/cv-ip/hm2_srl16.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

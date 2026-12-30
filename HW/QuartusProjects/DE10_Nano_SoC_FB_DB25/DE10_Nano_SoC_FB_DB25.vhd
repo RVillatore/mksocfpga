@@ -17,28 +17,28 @@
 -- unchanged so the project files need no change.
 --
 -- Contents:
---   - soc_system: HPS (DDR3, Ethernet, SD, USB, UART, I2C, SPI, GPIO), the hm2reg bridge to
---     HostMot2, the 133.33 MHz HostMot2 clock, LED/switch/key PIOs, the 65 MHz HDMI
+--   - soc_system: HPS (DDR3, Ethernet, SD, USB, UART, I2C, SPI, GPIO), the HostMot2 bus
+--     bridge (hm2_bus_bridge), the 133.33 MHz HostMot2 clock, LED/switch/key PIOs, the 65 MHz HDMI
 --     pixel clock. The video outputs of the soc_system wrapper are held low (no framebuffer since the
 --     Quartus 25.1 port, see README.md).
 --   - HostMot2 on the two 40-pin GPIO headers: 68 I/O (four DB25 headers of 17 pins) and four
 --     status LEDs. Interrupt request also on ARDUINO_IO(15).
 --   - sserial_clk: the 100 MHz clock of the smart-serial processors (HostMot2 clkmed) from an FPGA
 --     PLL on FPGA_CLK1_50, held off until the PLL is locked.
---   - LTC2308 ADC: the own block soc_adc_ltc2308 (HW/QuartusProjects/Common) on the hm2reg bus,
+--   - LTC2308 ADC: the own block soc_adc_ltc2308 (HW/QuartusProjects/Common) on the HostMot2 bus,
 --     register page SOCADCAddr (bus bytes 0x0300-0x03FF: control 0x0300, data 0x0304), read by
 --     the LinuxCNC hm2_soc_ol driver with adc=1. It runs on FPGA_CLK1_50, the clock of the
---     hm2reg bridge, so the bus strobes and the address are synchronous to it. On reads of its
+--     HostMot2 bus bridge, so the bus strobes and the address are synchronous to it. On reads of its
 --     page the bridge gets the block's data instead of HostMot2's. A layout lists the block in
 --     its IDROM (NANOADC, gtag 132) only if it is an *_ADC layout; the block is built in all.
 --   - HPS reset requests from an In-System Sources and Probes instance (JTAG), stretched by
---     edge detectors; debounced KEY inputs; LED(0) blinks at 1 Hz while the HPS-to-FPGA reset
+--     reset_pulse; debounced KEY inputs; LED(0) blinks at 1 Hz while the HPS-to-FPGA reset
 --     is released; LED(7..1) are the soc_system LED PIO.
 --   - HDMI: no transmitter register setup (the I2C setup block was removed). HDMI_I2C_SCL and
 --     HDMI_I2C_SDA are released (high impedance), so the transmitter keeps its power-on state;
 --     the audio pins are not driven and HDMI_TX_INT is not used.
 --
--- Clocks: FPGA_CLK1_50 feeds soc_system (the hm2reg bridge and the HPS bridges), the ADC block
+-- Clocks: FPGA_CLK1_50 feeds soc_system (hm2_bus_bridge and the HPS bridges), the ADC block
 -- and, as clk50, the fabric logic (HostMot2 clklow, debounce, reset logic, LED blinker), so the
 -- bridge and HostMot2 share one clock. HostMot2 clkmed is derived from it (sserial_clk). FPGA_CLK2_50 and FPGA_CLK3_50 are not used.
 
@@ -173,7 +173,7 @@ architecture rtl of DE10_Nano_SoC_FB_DB25 is
     signal warm_rst_req_n : std_logic;
     signal dbg_rst_req_n  : std_logic;
 
-    -- hm2reg bridge <-> HostMot2 (32-bit words, 14-bit word address)
+    -- HostMot2 bus bridge <-> HostMot2 (32-bit words, 14-bit word address)
     signal hm2_addr       : std_logic_vector(13 downto 0);
     signal hm2_to_core    : std_logic_vector(31 downto 0);
     signal hm2_from_core  : std_logic_vector(31 downto 0);
@@ -344,7 +344,7 @@ begin
         );
 
     ---------------------------------------------------------------------------------------------
-    -- LTC2308 ADC on the hm2reg bus, page SOCADCAddr. clk is the bridge clock FPGA_CLK1_50 (= clk50):
+    -- LTC2308 ADC on the HostMot2 bus, page SOCADCAddr. clk is the bridge clock FPGA_CLK1_50 (= clk50):
     -- hm2_rd/hm2_wr/hm2_addr/hm2_to_core come from the bridge in that clock domain.
     -- CLK_HZ is the frequency of that clock; the block's datasheet timing asserts use it.
     ---------------------------------------------------------------------------------------------
@@ -379,20 +379,20 @@ begin
             source     => rst_req_src
         );
 
-    cold_stretch : altera_edge_detector
-        generic map (PULSE_EXT => 6, EDGE_TYPE => 1, IGNORE_RST_WHILE_BUSY => 1)
+    cold_stretch : entity work.reset_pulse
+        generic map (WIDTH => 6)
         port map (clk => clk50, rst_n => fabric_rst_n,
-                  signal_in => rst_req_src(0), pulse_out => cold_rst_pulse);
+                  request => rst_req_src(0), pulse => cold_rst_pulse);
 
-    warm_stretch : altera_edge_detector
-        generic map (PULSE_EXT => 2, EDGE_TYPE => 1, IGNORE_RST_WHILE_BUSY => 1)
+    warm_stretch : entity work.reset_pulse
+        generic map (WIDTH => 2)
         port map (clk => clk50, rst_n => fabric_rst_n,
-                  signal_in => rst_req_src(1), pulse_out => warm_rst_pulse);
+                  request => rst_req_src(1), pulse => warm_rst_pulse);
 
-    dbg_stretch : altera_edge_detector
-        generic map (PULSE_EXT => 32, EDGE_TYPE => 1, IGNORE_RST_WHILE_BUSY => 1)
+    dbg_stretch : entity work.reset_pulse
+        generic map (WIDTH => 32)
         port map (clk => clk50, rst_n => fabric_rst_n,
-                  signal_in => rst_req_src(2), pulse_out => dbg_rst_pulse);
+                  request => rst_req_src(2), pulse => dbg_rst_pulse);
 
     ---------------------------------------------------------------------------------------------
     -- KEY inputs (active low) debounced for 1 ms (50000 cycles of clk50) for the button PIO

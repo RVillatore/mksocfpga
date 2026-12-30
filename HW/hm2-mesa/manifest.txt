@@ -8,7 +8,7 @@
 @sha256 6c6b9b8ebbf8029c591ce21d8e651c3d273ab15f1f664d63d4abd5eea3dabe8c
 #
 # Top entity for the reachability report, and entities provided outside this tree:
-# SRL16E is the Altera shim HW/cv-megawizard/SRL16E.vhd.
+# SRL16E is HW/cv-ip/hm2_srl16/srl16e_shim.vhd.
 @top hostmot2
 @external-entity SRL16E
 #

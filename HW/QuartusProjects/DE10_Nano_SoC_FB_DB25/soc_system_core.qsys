@@ -103,7 +103,7 @@
          type = "boolean";
       }
    }
-   element hm2reg_io_0
+   element hm2_bus_bridge_0
    {
       datum _sortIndex
       {
@@ -111,7 +111,7 @@
          type = "int";
       }
    }
-   element hm2reg_io_0.slave
+   element hm2_bus_bridge_0.slave
    {
       datum _lockedAddress
       {
@@ -390,7 +390,7 @@
    type="conduit"
    dir="end" />
  <interface name="memory" internal="hps_0.memory" type="conduit" dir="end" />
- <interface name="mk_io" internal="hm2reg_io_0.pins" type="conduit" dir="end" />
+ <interface name="mk_io" internal="hm2_bus_bridge_0.pins" type="conduit" dir="end" />
  <interface name="reset" internal="clk_0.clk_in_reset" type="reset" dir="end" />
  <module name="button_pio" kind="altera_avalon_pio" version="25.1" enabled="1">
   <parameter name="bitClearingEdgeCapReg" value="true" />
@@ -449,10 +449,8 @@
   <parameter name="PLI_PORT" value="50000" />
   <parameter name="USE_PLI" value="0" />
  </module>
- <module name="hm2reg_io_0" kind="hm2reg_io" version="1.0" enabled="1">
-  <parameter name="ADDRESS_WIDTH" value="14" />
-  <parameter name="DATA_WIDTH" value="32" />
-  <parameter name="IRQ_EN" value="1" />
+ <module name="hm2_bus_bridge_0" kind="hm2_bus_bridge" version="1.0" enabled="1">
+  <parameter name="ADDR_WIDTH" value="14" />
  </module>
  <module name="hps_0" kind="altera_hps" version="25.1" enabled="1">
   <parameter name="ABSTRACT_REAL_COMPARE_TEST" value="false" />
@@ -1363,7 +1361,7 @@
    kind="avalon"
    version="25.1"
    start="mm_bridge_0.m0"
-   end="hm2reg_io_0.slave">
+   end="hm2_bus_bridge_0.slave">
   <parameter name="arbitrationPriority" value="1" />
   <parameter name="baseAddress" value="0x00040000" />
   <parameter name="defaultConnection" value="false" />
@@ -1444,7 +1442,7 @@
    kind="avalon"
    version="25.1"
    start="fpga_only_master.master"
-   end="hm2reg_io_0.slave">
+   end="hm2_bus_bridge_0.slave">
   <parameter name="arbitrationPriority" value="1" />
   <parameter name="baseAddress" value="0x00040000" />
   <parameter name="defaultConnection" value="false" />
@@ -1470,7 +1468,7 @@
    version="25.1"
    start="clk_0.clk"
    end="onchip_memory2_0.clk1" />
- <connection kind="clock" version="25.1" start="clk_0.clk" end="hm2reg_io_0.clock" />
+ <connection kind="clock" version="25.1" start="clk_0.clk" end="hm2_bus_bridge_0.clock" />
  <connection
    kind="clock"
    version="25.1"
@@ -1527,7 +1525,7 @@
    kind="interrupt"
    version="25.1"
    start="hps_0.f2h_irq0"
-   end="hm2reg_io_0.slv_irq">
+   end="hm2_bus_bridge_0.slv_irq">
   <parameter name="irqNumber" value="3" />
  </connection>
  <connection
@@ -1555,7 +1553,7 @@
    kind="interrupt"
    version="25.1"
    start="intr_capturer_0.interrupt_receiver"
-   end="hm2reg_io_0.slv_irq">
+   end="hm2_bus_bridge_0.slv_irq">
   <parameter name="irqNumber" value="3" />
  </connection>
  <connection
@@ -1607,7 +1605,7 @@
    kind="reset"
    version="25.1"
    start="clk_0.clk_reset"
-   end="hm2reg_io_0.reset" />
+   end="hm2_bus_bridge_0.reset" />
  <connection
    kind="reset"
    version="25.1"
@@ -1642,7 +1640,7 @@
    kind="reset"
    version="25.1"
    start="fpga_only_master.master_reset"
-   end="hm2reg_io_0.reset" />
+   end="hm2_bus_bridge_0.reset" />
  <connection
    kind="reset"
    version="25.1"
@@ -1667,7 +1665,7 @@
    kind="reset"
    version="25.1"
    start="hps_only_master.master_reset"
-   end="hm2reg_io_0.reset" />
+   end="hm2_bus_bridge_0.reset" />
  <connection
    kind="reset"
    version="25.1"

@@ -181,7 +181,8 @@ Not checked file by file: other generated Quartus and Platform Designer files
 (.qsys, .qsf, generated IP, the HPS IP of soc_system_core.qsys). The Intel
 tools and IP they use are under the licences of the Quartus installation that
 built them (Intel EULA); this repository does not contain the Intel IP source.
-HW/cv-ip/edge_detect/altera_edge_detector.v has no header.
+HW/cv-ip/edge_detect/altera_edge_detector.v has no header and states no
+licence; its origin is not known (the name suggests Altera).
 
 4. Terasic files
 ----------------
@@ -262,18 +263,43 @@ same way and list no file from it as a source either.
 
 Besides the fork's own files, a DE10_Nano_SoC_FB_DB25 bitfile contains:
 Altera/Intel files and generated IP (section 3: the Platform Designer system
-soc_system_core with the HPS IP and intr_capturer, hps_reset, debounce,
-altera_edge_detector, lpm_mux16, lpm_shiftreg16); Mesa HostMot2 VHDL, taken
-from HW/hm2 for HM2_TREE=legacy (section 6) or from HW/hm2-mesa for
+soc_system_core with the HPS IP and intr_capturer, hps_reset, debounce); and
+Mesa HostMot2 VHDL, taken from HW/hm2 for HM2_TREE=legacy (section 6) or from HW/hm2-mesa for
 HM2_TREE=mesa (section 2), with the Mesa-licensed card, PIN, wrapper and
-firmware_id files (section 2); and the Machinekit-origin hm2reg_io.v and
-SRL16E.vhd (section 5, no licence stated). The build also reads
+firmware_id files (section 2). The build also reads
 HW/cv-ip/cv_ip_pkg.vhd (Machinekit-origin, no header, component declarations
 only) and soc_system_pkg.vhd (generated component declaration, no header).
 
-The three files stay in HW/QuartusProjects/Common for the DE10_Nano_FB_Cramps
-project. I2C_HDMI_Config.v and I2C_WRITE_WDATA.v have
-no header and state no licence. All three were added in 2017 with the
+Since 2026-12-30 a DE10_Nano_SoC_FB_DB25 bitfile (all layouts, both HostMot2
+trees, with or without the display variant) no longer contains these files,
+for which no licence is stated, nor the Altera files that one of them used:
+
+  no longer contained                      replaced by (fork's own)
+  HW/cv-ip/hm2reg_io/hm2reg_io.v,          HW/cv-ip/hm2_bus_bridge/
+    hm2reg_io_hw.tcl
+  HW/cv-megawizard/SRL16E.vhd, with        HW/cv-ip/hm2_srl16/
+    lpm-ip/lpm_mux16.vhd,
+    lpm-ip/lpm_shiftreg16.vhd, lpm_pack.vhd
+  HW/cv-ip/edge_detect/                    HW/cv-ip/reset_pulse/
+    altera_edge_detector.v
+
+The replacements were written without opening the files they replace: from the
+ports, parameters and connections in this project, descriptions in words of
+the bus timing and of the interrupt behaviour, AMD's published description of
+the SRL16E primitive and Intel's Avalon interface specification. The
+descriptions of the bus timing and of the interrupt behaviour came from people
+who had read the old bus bridge. The replacements and their
+testbench (HW/cv-ip/glue-sim/) are Copyright (C) 2026 MeLLo and contributors
+under a disjunctive dual licence like Mesa's: GPL-2.0-or-later
+(LICENSES/GPL-2.0.txt) or the 3-clause BSD licence
+(LICENSES/BSD-3-Clause.txt), your choice. The old files stay in the repository
+for the other boards. The IP search path HW/cv-ip/**/* still lets Platform
+Designer find the old component description; the project does not use it.
+
+The HDMI setup files I2C_HDMI_Config.v, I2C_Controller.v and I2C_WRITE_WDATA.v
+stay in HW/QuartusProjects/Common for the DE10_Nano_FB_Cramps project.
+I2C_HDMI_Config.v and I2C_WRITE_WDATA.v have
+no header and state no licence. These three files were added in 2017 with the
 DE10-Nano Cramps project (commit 19fa40d) and copied into the DE10-Nano DB25
 project by commit a0e84a8 (2018), whose message names the Terasic DE10-Nano
 System CD demonstration (Demonstrations/SoC_FPGA/DE10_NANO_SoC_FB) as the

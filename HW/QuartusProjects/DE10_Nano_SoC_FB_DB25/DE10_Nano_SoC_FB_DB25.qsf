@@ -684,7 +684,7 @@ set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 
 set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
 set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
 
-set_global_assignment -name IP_SEARCH_PATHS "../../cv-ip/**/*;./ip;../../cv-ip/hm2reg_io;../../ip"
+set_global_assignment -name IP_SEARCH_PATHS "../../cv-ip/**/*;./ip;../../cv-ip/hm2_bus_bridge;../../ip"
 set_global_assignment -name PROJECT_IP_REGENERATION_POLICY ALWAYS_REGENERATE_IP
 set_global_assignment -name VERILOG_INPUT_VERSION SYSTEMVERILOG_2005
 set_global_assignment -name VHDL_INPUT_VERSION VHDL_2008
@@ -716,7 +716,7 @@ set_global_assignment -name IPX_FILE soc_system.ipx
 set_global_assignment -name VERILOG_FILE "../../cv-ip/intr_capturer/intr_capturer.v"
 set_global_assignment -name VERILOG_FILE "../../cv-ip/debounce/debounce.v"
 set_global_assignment -name QIP_FILE "../../cv-ip/altsource_probe/hps_reset.qip"
-set_global_assignment -name VERILOG_FILE "../../cv-ip/edge_detect/altera_edge_detector.v"
+set_global_assignment -name VHDL_FILE "../../cv-ip/reset_pulse/reset_pulse.vhd"
 # Project timing constraints (clocks of the board oscillators, derived PLL clocks, ADC pins).
 # Must be listed: the soc_system_core qip adds SDC_FILE entries of its own, so the Timing
 # Analyzer does not fall back to <revision>.sdc (until 2026-12-24 this file was never read).
