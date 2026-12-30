@@ -37,10 +37,21 @@ set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7
 # HostMot2 clkmed (the SSerial processors) is not an HPS clock: sserial_clk.v makes it with an FPGA PLL
 # from FPGA_CLK1_50. derive_pll_clocks (DE10_Nano_SoC_FB_DB25.sdc) creates it, related to FPGA_CLK1_50,
 # and every clklow <-> clkmed path is analysed as an ordinary path: setup, hold, recovery and removal.
-# Do not add set_max_delay, set_min_delay or set_clock_groups between the two: sserialwa.vhd has no
-# synchronisers for these paths and relies on this analysis. One kind of path is not in it, the one from a
-# clkmed register through the asynchronous clear of a clklow register: check_sserial.tcl reports it.
+# Do not relax these paths (set_min_delay, set_false_path, set_clock_groups, a set_max_delay above the
+# clock relation): sserialwa.vhd has no synchronisers for them and relies on this analysis.
 #
+# One kind of path is not in it: a clkmed register clears a clklow register asynchronously, and the output of that
+# register goes on to clkmed registers, among them the address of the firmware ROM. Both parts together must fit
+# in one clkmed period (10 ns), but the Timing Analyzer does not follow a path through a clear. So each
+# part gets a bound tighter than its clock relation of 10 ns. The bounds include the clock skew. They only
+# tighten setup and recovery; hold and removal stay as they are. check_sserial.tcl checks the sum
+# after the compile.
+set ss_cleared [get_registers -nowarn {*sserialwa:*|hcommandreg[*] *sserialwa:*|hdoorbell*}]
+if {[get_collection_size $ss_cleared] > 0} {
+    set_max_delay -from [get_registers {*sserialwa:*|lloadcommand1* *sserialwa:*|clrhdoorbellreq2*}] -to $ss_cleared 4.4
+    set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 7.0
+}
+
 # clkhigh <-> clkmed: HostMot2 has no path between them, and no constraint is set, on purpose: a path
 # added later is then analysed against the closest edges (2.5 ns). If it is slower than that it shows as
 # negative slack in <project>.<layout>.sta.summary; build.sh only prints a warning for that and still exits 0,

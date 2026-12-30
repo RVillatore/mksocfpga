@@ -45,10 +45,13 @@
 #     <board>_display.<layout>.skew.txt  VARIANT=display only: the set_max_skew check of
 #                                   display/display.sdc (display/check_skew.tcl); a failed check
 #                                   stops the script and leaves no rbf for the layout
+#     <board>.<layout>.sserial.txt  the smart-serial clock crossings that the sta summary leaves out
+#                                   (check_sserial.tcl; a note in a layout without SSerial); a failed check
+#                                   stops the script and leaves no rbf for the layout
 #
 # Builds run one after another in this directory (Quartus cannot run two builds in the same
 # project directory). A layout that does not fit the device, fails to compile or fails a later
-# step (skew check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
+# step (skew check, smart-serial check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
 # sha256 or sof for it; its reports are kept.
 
 set -euo pipefail
@@ -320,6 +323,10 @@ for L in "${LAYOUTS[@]}"; do
             || die "layout $L: clock-domain crossing skew check failed, see $out.skew.txt"
         cat "$out.skew.txt"
     fi
+    # Passes with a note when the layout has no SSerial.
+    quartus_sta -t check_sserial.tcl "$PROJECT" "$out.sserial.txt" \
+        || die "layout $L: smart-serial clock crossing check failed, see $out.sserial.txt"
+    cat "$out.sserial.txt"
 
     for s in fit sta map; do cp "$OUTPUTDIR/$PROJECT.$s.summary" "$out.$s.summary"; done
     # Worst slack per clock and corner, from the Timing Analyzer report.
