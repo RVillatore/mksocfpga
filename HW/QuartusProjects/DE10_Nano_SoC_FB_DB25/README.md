@@ -155,13 +155,28 @@ itself is unchanged. How it is kept safe:
 - `build.sh` runs `check_sserial.tcl` after each compile (report `<board>.<layout>.sserial.txt`) and stops without an rbf
   if a setup, hold, recovery or removal slack within or between the two clocks is negative.
 - the script also checks the one kind of path that the analysis leaves out: from clkmed through the asynchronous
-  clear and on to clkmed, for example to the ROM address. Both parts together must fit in one clkmed period; the sdc
-  bounds each part for that.
+  clear and on to clkmed, for example to the ROM address. Both parts together must fit in one clkmed period.
 - it knows `sserialwa` and the `sserialwab` of the Mesa tree. It stops the build if anything else uses clkmed
   (`twiddle`), because such a block needs its own check.
 - the clock starts only after the PLL has been locked for 1024 bus clocks. If the lock is lost later, the clock stops
   until the FPGA is loaded again; LinuxCNC then reports that the smart-serial command is not cleared.
 - `sim/sserial-clk` simulates the block with its real firmware and the driver's start sequence.
+
+**The two bounds for the clears (5.0 and 6.8 ns).** The hps_clocks sdc limits the way from clkmed to the clear to 5.0 ns and
+the way from the cleared register on to clkmed to 6.8 ns.
+
+- They are guides for the Fitter. It cannot see that the two ways belong together, and without a limit it made the first
+  one so long that the sum failed.
+- They were chosen by trial, from compiles of the fullest layout (`7I76_7I76_7I76_7I76`), so that the Fitter can meet each one
+  and the sum still fits. Both include the clock skew, so they do not add up to 10 ns. They are tighter than the real clock
+  relations (9.6 and 10.4 ns), so missing one by a little is not in itself a fault in the hardware.
+- What protects the ROM is not these bounds but two checks: the hold slack from clklow to clkmed, and the sum through the
+  clear in `check_sserial.tcl`. The script calculates the sum from the real delays; it does not depend on the bounds.
+- The build stops without a bitfile if either bound, either check or any other slack of the two clocks is missed. The
+  `ERROR` lines at the end of the `.sserial.txt` report say which.
+- If that happens with a custom layout, try another Fitter seed: add `set_global_assignment -name SEED 2` (then 3, 4, ...)
+  to `DE10_Nano_SoC_FB_DB25.qsf` and build again. The seed changes the placement and nothing in the function. If
+  several seeds fail, the layout is too full: use fewer modules. Do not loosen the constraints to get a bitfile.
 
 Only this project (and its display variant) has the PLL clock. `DE10_Nano_FB_Cramps` and `DE0_Nano_SoC_DB25` still take
 clkmed from the HPS, so their layouts with SSerial still have the unsafe crossings.

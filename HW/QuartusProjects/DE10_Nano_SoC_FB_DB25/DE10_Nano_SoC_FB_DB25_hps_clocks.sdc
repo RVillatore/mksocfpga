@@ -43,14 +43,15 @@ set_min_delay -from [get_clocks *h2f_user2_clk] -to [get_clocks FPGA_CLK1_50] -7
 # One kind of path is not in it: a clkmed register clears a clklow register asynchronously, and the output of that
 # register goes on to clkmed registers, among them the address of the firmware ROM. Both parts together must fit
 # in one clkmed period (10 ns), but the Timing Analyzer does not follow a path through a clear. So each
-# part gets a bound tighter than its clock relation of 10 ns. The bounds include the clock skew. They only
+# part gets a bound tighter than its clock relation of 10 ns. The bounds include the clock skew. They are
+# guides for the Fitter; README.md (SSerial) says how they were chosen. They only
 # tighten setup and recovery; hold and removal stay as they are. check_sserial.tcl checks the sum
 # after the compile.
 # *sserialwa*:* is sserialwa and, in the Mesa tree, sserialwab.
 set ss_cleared [get_registers -nowarn {*sserialwa*:*|hcommandreg[*] *sserialwa*:*|hdoorbell*}]
 if {[get_collection_size $ss_cleared] > 0} {
     set_max_delay -from [get_registers {*sserialwa*:*|lloadcommand1* *sserialwa*:*|clrhdoorbellreq2*}] -to $ss_cleared 5.0
-    set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 6.6
+    set_max_delay -from $ss_cleared -to [get_clocks {ss_clk|*divclk}] 6.8
 }
 
 # sserial_clk.v shifts clkmed by 417 ps against clklow. Data launched by clklow is meant for the next but one rising
