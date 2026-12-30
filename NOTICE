@@ -264,8 +264,7 @@ same way and list no file from it as a source either.
 Besides the fork's own files, a DE10_Nano_SoC_FB_DB25 bitfile contains:
 Altera/Intel files and generated IP (section 3: the Platform Designer system
 soc_system_core with the HPS IP and intr_capturer, hps_reset, debounce); and
-Mesa HostMot2 VHDL, taken
-from HW/hm2 for HM2_TREE=legacy (section 6) or from HW/hm2-mesa for
+Mesa HostMot2 VHDL, taken from HW/hm2 for HM2_TREE=legacy (section 6) or from HW/hm2-mesa for
 HM2_TREE=mesa (section 2), with the Mesa-licensed card, PIN, wrapper and
 firmware_id files (section 2). The build also reads
 HW/cv-ip/cv_ip_pkg.vhd (Machinekit-origin, no header, component declarations
@@ -285,9 +284,11 @@ for which no licence is stated, nor the Altera files that one of them used:
     altera_edge_detector.v
 
 The replacements were written without opening the files they replace: from the
-ports, parameters and connections in this project, descriptions of the bus
-timing and of the interrupt behaviour, AMD's published description of the
-SRL16E primitive and Intel's Avalon interface specification. They and their
+ports, parameters and connections in this project, descriptions in words of
+the bus timing and of the interrupt behaviour, AMD's published description of
+the SRL16E primitive and Intel's Avalon interface specification. The
+descriptions of the bus timing and of the interrupt behaviour came from people
+who had read the old bus bridge. The replacements and their
 testbench (HW/cv-ip/glue-sim/) are Copyright (C) 2026 MeLLo and contributors
 under a disjunctive dual licence like Mesa's: GPL-2.0-or-later
 (LICENSES/GPL-2.0.txt) or the 3-clause BSD licence
@@ -295,9 +296,10 @@ under a disjunctive dual licence like Mesa's: GPL-2.0-or-later
 for the other boards. The IP search path HW/cv-ip/**/* still lets Platform
 Designer find the old component description; the project does not use it.
 
-The three files stay in HW/QuartusProjects/Common for the DE10_Nano_FB_Cramps
-project. I2C_HDMI_Config.v and I2C_WRITE_WDATA.v have
-no header and state no licence. All three were added in 2017 with the
+The HDMI setup files I2C_HDMI_Config.v, I2C_Controller.v and I2C_WRITE_WDATA.v
+stay in HW/QuartusProjects/Common for the DE10_Nano_FB_Cramps project.
+I2C_HDMI_Config.v and I2C_WRITE_WDATA.v have
+no header and state no licence. These three files were added in 2017 with the
 DE10-Nano Cramps project (commit 19fa40d) and copied into the DE10-Nano DB25
 project by commit a0e84a8 (2018), whose message names the Terasic DE10-Nano
 System CD demonstration (Demonstrations/SoC_FPGA/DE10_NANO_SoC_FB) as the

@@ -51,7 +51,8 @@ first; no pin changed. All layouts also differ in IDROM word 11, ClockHigh (see 
   bus timing and interrupt number), `hm2_srl16` and `reset_pulse` in `../../cv-ip/`, GPL-2.0-or-later or
   3-clause BSD, written without opening the old files (NOTICE section 4). Both HostMot2 trees and the display variant use
   them; the other boards keep the old files. For `HM2_TREE=legacy`, `build.sh` takes the source list of
-  `../../hm2/hm2_socfpga.qip` without its SRL16E files. Testbench: `../../cv-ip/glue-sim/`.
+  `../../hm2/hm2_socfpga.qip` without its SRL16E files. After each compile
+  `check_sources.sh` stops the build, without a bitfile, if Quartus read one of the old files. Testbench: `../../cv-ip/glue-sim/`.
 - **PWM clock.** The IDROM word ClockHigh is 133333333 instead of 200000000, in both HostMot2 trees:
   clkhigh is the HPS `h2f_user2_clock`, which the U-Boot handoff of the DE10-Nano sets to 800 MHz / 6.
   LinuxCNC computes the PWM and PDM rates from this word, so with 200 MHz the outputs ran at 2/3 of

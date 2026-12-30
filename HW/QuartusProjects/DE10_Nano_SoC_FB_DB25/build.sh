@@ -51,7 +51,7 @@
 #
 # Builds run one after another in this directory (Quartus cannot run two builds in the same
 # project directory). A layout that does not fit the device, fails to compile or fails a later
-# step (skew check, smart-serial check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
+# step (source file check, skew check, smart-serial check, IDROM listing, conversion) stops the script with an error and leaves no rbf,
 # sha256 or sof for it; its reports are kept.
 
 set -euo pipefail
@@ -325,6 +325,10 @@ for L in "${LAYOUTS[@]}"; do
         fi
         die "layout $L: compile failed (see $OUTPUTDIR/*.rpt)"
     fi
+
+    # No old file without a stated licence, however it came into the project (qsf, nested qip, ...).
+    ./check_sources.sh "$OUTPUTDIR/$PROJECT.map.rpt" \
+        || die "layout $L: source file check failed, see $OUTPUTDIR/$PROJECT.map.rpt"
 
     if [ "$VARIANT" = display ]; then
         # The set_max_skew bounds of display/display.sdc are not in the sta summary checked below.
