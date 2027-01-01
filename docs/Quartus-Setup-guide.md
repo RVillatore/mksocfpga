@@ -48,7 +48,7 @@ Soc EDS: ( You do not have to install DS-5 )
 
 
 
- [Altera 15.1 depedencies and udev rules ](./Quartus-setup-notes/Altera-15.1-depedencies-and-udev-rules.txt)
+ [Altera 15.1 depedencies and udev rules ](./Quartus-setup-notes/Altera-15.1-depedencies-and-udev-rules.md)
 
 ----
 

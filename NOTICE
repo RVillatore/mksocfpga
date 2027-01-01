@@ -3,8 +3,8 @@ NOTICE
 
 This is a fork of Machinekit's mksocfpga (https://github.com/machinekit/mksocfpga),
 based on its master, commit e27a23b; the work is on branch quartus-25.1. It
-builds the FPGA bitfile for the Terasic DE10-Nano that LinuxCNC's hm2_soc_ol
-driver talks to.
+builds the FPGA bitfile for the Terasic DE10-Nano that the hm2_soc_ol driver
+from our LinuxCNC fork (not public yet) talks to.
 
 This file records what is in the repository and under which terms, as far as
 the files themselves say. It is not legal advice. LICENSE explains the scheme.

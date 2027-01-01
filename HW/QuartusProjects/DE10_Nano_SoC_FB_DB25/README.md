@@ -1,13 +1,15 @@
-This project is a clone of the DE0_Nano_SoC_DB25 project only with an added framebuffer driving the HDMI output.
-On branch quartus-25.1 the framebuffer is removed (see "Branch quartus-25.1" below); the two
-paragraphs about it describe the upstream Quartus 15.1 design.
+# DE10-Nano with a DB25 daughterboard: HostMot2 FPGA project
 
-The current screen resolution is: 1024x768x8bpp @60Hz.
+This project builds the FPGA bitfile (HostMot2) for a Terasic DE10-Nano with a DB25 daughterboard, for use
+with the `hm2_soc_ol` driver from our LinuxCNC fork (not public yet). It is built with `./build.sh` and Quartus
+Prime Lite 25.1std, see "Build" below. The HostMot2 layouts (PIN files) are shared with the `DE0_Nano_SoC_DB25` project folder.
 
+It started as Machinekit's project of the same name, which is the `DE0_Nano_SoC_DB25` design with a
+framebuffer on the HDMI output. The framebuffer is not part of the standard build of this branch; the old
+description is kept [at the end](#the-upstream-quartus-151-design-old).
 
-The frame reader runs on a separate bus (f2h_sdram) as bus master, making it noticably faster than a cpu alone fb.
-
-This project uses the hm2 config files from the DE0_Nano_SoC_DB25 project folder, so it will run with the same hm2 soc configs.
+For an overview of the repository, the licence and where the loading step is described, see the
+[top-level README](../../../README.MD).
 
 ## Branch quartus-25.1: Quartus Prime Lite 25.1std
 
@@ -192,8 +194,8 @@ the way from the cleared register on to clkmed to 6.8 ns.
 Only this project (and its display variant) has the PLL clock. `DE10_Nano_FB_Cramps` and `DE0_Nano_SoC_DB25` still take
 clkmed from the HPS, so their layouts with SSerial still have the unsafe crossings.
 
-SSerial has not been tested on hardware: no build with this clock has been run on a board, and no SSerial card
-has been connected. The receive line's start-bit detection (`../../hm2/uartr8.vhd`) uses the input pin directly, without
+SSerial has not been tested on hardware: no SSerial card has been connected, and no layout with an SSerial module
+has been run on a board. The receive line's start-bit detection (`../../hm2/uartr8.vhd`) uses the input pin directly, without
 a synchroniser; that is Mesa's design and is not changed here.
 
 ### HostMot2 tree: HM2_TREE=legacy or mesa
@@ -283,8 +285,9 @@ and meet timing. The fullest one, `7I76_7I76_7I76_7I76`, has 0.07 ns of hold sla
 sum through the clear. Its setup slack of 0.34 ns and recovery slack of 0.13 ns are against the tightened bounds; several ns are
 left to the real clock relations. The two other layouts with smart serial were fitted with 6.6 ns for the second bound,
 which is stricter. `G540_G540_GPIO_GPIO` (9,137) and the display variant of
-`7I77_7I76_GPIO_GPIO` (10,708) were compiled on 2026-12-28, before the PLL clock, and met timing then. None of these builds has
-been run on a board. Not compiled: `A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
+`7I77_7I76_GPIO_GPIO` (10,708) were compiled on 2026-12-28, before the PLL clock, and met timing then. None of these compiles has
+been run on a board; for the later build that has, see the
+[top-level README](../../../README.MD). Not compiled in their present form: `A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
@@ -303,3 +306,16 @@ machine-readable content (types, counts, design checks) must stay identical.
    to the project automatically through the generated `layout.qip`.
 3. Check `output_files/DE10_Nano_SoC_FB_DB25.<name>.idrom.txt` (modules and pins as the
    hostmot2 driver will see them) before loading the rbf.
+
+## The upstream Quartus 15.1 design (old)
+
+**Old text from Machinekit's mksocfpga. It does not describe the build of this branch.**
+
+This project is a clone of the DE0_Nano_SoC_DB25 project only with an added framebuffer driving the HDMI output.
+
+The current screen resolution is: 1024x768x8bpp @60Hz.
+
+
+The frame reader runs on a separate bus (f2h_sdram) as bus master, making it noticably faster than a cpu alone fb.
+
+This project uses the hm2 config files from the DE0_Nano_SoC_DB25 project folder, so it will run with the same hm2 soc configs.

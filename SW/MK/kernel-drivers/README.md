@@ -6,7 +6,7 @@ hm2reg_uio-module is currently implemented in Machinekit via the hostmot2 hm2_so
 This documents the inner ADC functionality:
 
 
-HAL hostmot2_ol:  Builtin Nano Soc adc ip core. [relative link here](../../../HW/QuartusProjects/Common/adc_ltc2308_fifo.s)
+HAL hostmot2_ol:  Builtin Nano Soc adc ip core. [relative link here](../../../HW/QuartusProjects/Common/adc_ltc2308_fifo.sv)
 
 when running the hm2_soc_ol driver with _adc=1
 
