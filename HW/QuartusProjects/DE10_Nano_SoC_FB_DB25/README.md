@@ -1,8 +1,8 @@
 # DE10-Nano with a DB25 daughterboard: HostMot2 FPGA project
 
 This project builds the FPGA bitfile (HostMot2) for a Terasic DE10-Nano with a DB25 daughterboard, for use
-with LinuxCNC's `hm2_soc_ol` driver. It is built with `./build.sh` and Quartus Prime Lite 25.1std, see
-"Build" below. The HostMot2 layouts (PIN files) are shared with the `DE0_Nano_SoC_DB25` project folder.
+with the `hm2_soc_ol` driver from our LinuxCNC fork (not public yet). It is built with `./build.sh` and Quartus
+Prime Lite 25.1std, see "Build" below. The HostMot2 layouts (PIN files) are shared with the `DE0_Nano_SoC_DB25` project folder.
 
 It started as Machinekit's project of the same name, which is the `DE0_Nano_SoC_DB25` design with a
 framebuffer on the HDMI output. The framebuffer is not part of the standard build of this branch; the old
@@ -287,7 +287,7 @@ left to the real clock relations. The two other layouts with smart serial were f
 which is stricter. `G540_G540_GPIO_GPIO` (9,137) and the display variant of
 `7I77_7I76_GPIO_GPIO` (10,708) were compiled on 2026-12-28, before the PLL clock, and met timing then. None of these compiles has
 been run on a board; for the later build that has, see the
-[top-level README](../../../README.MD). Not compiled: `A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
+[top-level README](../../../README.MD). Not compiled in their present form: `A_Volkov`, `4s6p1q_DPLL_ADC_GPIO_GPIO_GPIO` and `4s6p1q_GPIO_GPIO_GPIO`.
 `4s6p1q_GPIO_GPIO_GPIO` got the DPLL row in place, so it now has the same modules and pins as
 `4s6p1q_DPLL_GPIO_GPIO_GPIO`; both names are kept. The layouts without DPLL of socfpga-rbf 3.203
 are in the git history (`git show 1abcf4d:HW/hm2/config/DE0_Nano_SoC_DB25/PIN_<name>.vhd`).
@@ -317,3 +317,5 @@ The current screen resolution is: 1024x768x8bpp @60Hz.
 
 
 The frame reader runs on a separate bus (f2h_sdram) as bus master, making it noticably faster than a cpu alone fb.
+
+This project uses the hm2 config files from the DE0_Nano_SoC_DB25 project folder, so it will run with the same hm2 soc configs.

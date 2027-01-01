@@ -1,8 +1,8 @@
 # HostMot2 FPGA firmware for the DE10-Nano and LinuxCNC
 
 This is a fork of Machinekit's mksocfpga. Use the branch **`quartus-25.1`**. It builds the FPGA bitfile for a
-Terasic DE10-Nano with a DB25 daughterboard, for use with LinuxCNC's `hm2_soc_ol` driver, with Quartus Prime
-Lite 25.1std.
+Terasic DE10-Nano with a DB25 daughterboard, for use with the `hm2_soc_ol` driver from our LinuxCNC fork (not
+public yet, see below), with Quartus Prime Lite 25.1std.
 
 Start with the
 [README of the DE10-Nano project](HW/QuartusProjects/DE10_Nano_SoC_FB_DB25/README.md): what differs from
@@ -10,7 +10,9 @@ upstream, how to build, the layouts, how to make your own layout, and what has n
 
 ## Build the default layout
 
-You need Quartus Prime Lite 25.1std with Cyclone V device support, and Python 3.
+The default layout, `4s6p1q_DPLL_GPIO_GPIO_GPIO`, has 4 step generators, 6 PWM generators, 1 encoder and the
+DPLL. You need Quartus Prime Lite 25.1std with Cyclone V device support and Python 3, with `quartus_sh` on
+`PATH` or `QUARTUS_ROOTDIR` set.
 
 ````
 git clone -b quartus-25.1 https://github.com/RVillatore/mksocfpga.git
@@ -35,7 +37,7 @@ This repository ends at the bitfile. The other parts are in two further reposito
 ## Other boards
 
 Only the DE10-Nano DB25 project is maintained on this branch. The other projects in the tree come from
-mksocfpga; this fork has not run any of them on hardware.
+mksocfpga; this fork has not run a build of any of them on hardware.
 
 ## Licence
 
@@ -44,8 +46,8 @@ Read [`LICENSE`](LICENSE) (the scheme), [`NOTICE`](NOTICE) (details, changes to 
 without a header) and the header of the file you use.
 
 - Files added by this fork without another header: GPL-2.0-or-later
-  (`LICENSES/GPL-2.0.txt`). Some of them state "GPL-2.0-or-later OR BSD-3-Clause"
-  in their header; `LICENSE` names them.
+  (`LICENSES/GPL-2.0.txt`). Other files of this fork state
+  "GPL-2.0-or-later OR BSD-3-Clause" in their header; `LICENSE` names them.
 - Mesa Electronics HostMot2 VHDL (`HW/hm2-mesa/upstream/`, legacy `HW/hm2/`):
   Mesa's dual licence, GPL-2.0-or-later or 3-clause BSD, your choice. Mesa files
   that have no header are assumed to be under the same dual licence; `NOTICE`
